@@ -56,6 +56,7 @@ func videoConfig(ip, port, interval, mode string, key []byte) (VideoConfig, erro
 }
 
 type Library struct {
+	panel  *panel
 	conf   VideoConfig
 	root   string
 	drive  *Drive
@@ -92,6 +93,9 @@ func short(s string, n int) string {
 	return s
 }
 
+// Keep generated file names readable on SMB clients that disallow these characters.
+var strmNames = strings.NewReplacer("<", "＜", ">", "＞", ":", "：", "?", "？", "*", "＊", "|", "｜", "\\", "＼", "\"", "＂", "\r", "_", "\n", "_")
+
 // Use the same deterministic names and one-line URLs in FUSE and on disk.
 func (l *Library) project(list []Entry) []Entry {
 	items := append([]Entry(nil), list...)
@@ -107,7 +111,7 @@ func (l *Library) project(list []Entry) []Entry {
 		if !isVideo(v) {
 			continue
 		}
-		stem := strings.TrimSpace(strings.TrimSuffix(v.Name, path.Ext(v.Name)))
+		stem := strmNames.Replace(strings.TrimSpace(strings.TrimSuffix(v.Name, path.Ext(v.Name))))
 		if stem == "" || stem == "." || stem == ".." {
 			stem = "video-" + v.ID
 		}
@@ -199,6 +203,11 @@ func (d *Drive) playback(ctx context.Context, id string) (string, error) {
 func (l *Library) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if l.panel != nil && (r.URL.Path == "/" || strings.HasPrefix(r.URL.Path, "/api/admin/")) {
+		l.panel.ServeHTTP(w, r)
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		http.Error(w, "Method not allowed", 405)
@@ -236,7 +245,8 @@ func (l *Library) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Location", dst)
 	w.WriteHeader(http.StatusFound)
 }
-func (l *Library) start(addr, dir string, trigger <-chan struct{}) (func(), error) {
+func (l *Library) start(addr, dir string, trigger chan struct{}) (func(), error) {
+	l.panel.trigger = trigger
 	ln, e := net.Listen("tcp4", addr)
 	if e != nil {
 		return nil, e
@@ -248,21 +258,6 @@ func (l *Library) start(addr, dir string, trigger <-chan struct{}) (func(), erro
 			report("播放服务异常退出")
 		}
 	}()
-	go func() {
-		for {
-			count, changed, err := l.sync(ctx, dir)
-			if err != nil {
-				report("STRM 扫描未完成，保留原文件，请检查目录权限、网络或账号。", err)
-			} else {
-				report("STRM 扫描完成，视频总数", count, "，新建或更新", changed)
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-trigger:
-			case <-time.After(time.Duration(l.conf.Minutes) * time.Minute):
-			}
-		}
-	}()
+	go l.panel.schedule(ctx, dir)
 	return func() { cancel(); server.Close() }, nil
 }

@@ -1,6 +1,27 @@
-# 云盘桥 Docker 版 0.3.0
+# 云盘桥 Docker 版 0.4.0
 
 将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一次运行一个挂载实例。无需安装原生 FPK 或 OpenList。
+
+## Web 管理中心
+
+管理界面随容器一起启动，支持电脑和手机。打开 **http://飞牛局域网IP:9868/**，例如 `http://192.168.1.88:9868/`。若改过 STRM_PORT，请使用修改后的端口。首次启动会生成独立随机管理密钥。请在飞牛终端的项目目录运行以下命令查看密钥，只在自己的管理页登录框中粘贴。
+
+```bash
+sudo bash manage.sh admin
+```
+
+| 页面 | 可用功能 |
+| --- | --- |
+| 概览 | 查看容器内的挂载状态、视频数量、上次扫描时间和更新数，手动发起扫描。 |
+| 视频库 | 按文件夹或视频名称搜索、分页浏览，打开 302 播放地址、复制链接、下载单个 STRM。 |
+| 扫描记录 | 查看当前进程最近 50 次任务的耗时、更新数量、跳过项和失败原因。容器重启后记录清空。 |
+| 系统设置 | 检查夸克账号连接，开关定时扫描，调整扫描间隔和挂载目录的视频显示方式。 |
+
+网页展示最近一次成功扫描并生成的媒体文件。启动后首次扫描完成前列表可能为空。播放按钮在新页面打开播放地址，浏览器能否直接播放取决于编码和流格式。也可将 STRM 导入支持的播放器。网页显示的挂载状态来自容器内部，若飞牛中看不到文件，请再运行 `sudo bash manage.sh status` 检查宿主机。
+
+**设置优先级**　首次使用时读取 .env 中的 STRM_INTERVAL 和 VIDEO_MODE。网页保存后，`state/preferences.json` 中的设置优先，重启仍有效。网盘根目录、UID、读取权限和宿主机 IP、端口仍由 .env 控制。夸克 Cookie 只通过本机脚本更新。若夸克授权过期，管理页会保留排查入口，使用「系统设置 → 检测夸克连接」检查网盘是否可用。
+
+**管理密钥**　密钥存放在 `secrets/admin.key`，不同于夸克 Cookie 和播放密钥。登录会话有效 12 小时，退出登录或重启服务后失效。服务使用局域网 HTTP，请仅在可信内网使用，不要映射到公网。不要共享 secrets、state 或整个项目目录。若需更换管理密钥，先停服务，将旧的 admin.key 移至安全位置后再启动，会自动生成新密钥。切勿移动 strm.key，除非需要更换所有播放链接。
 
 | 位置 | 用途 |
 | --- | --- |
@@ -9,9 +30,9 @@
 
 播放时，播放器先读取 .strm 里的固定局域网网址。云盘桥向夸克请求当前可用的转码地址，选择可用的较高清晰度版本，以 HTTP 302 返回给播放器，由跟随跳转的一端直接向云端取流。云盘桥只处理播放地址，不中转视频。如果媒体服务器开启转码或代理，实际取流端可能是媒体服务器。夸克转码画质、字幕、音轨和原文件可能不同，不保证原画或 4K。没有可用直链时返回 502，不回退至 NAS 中转。参考 [OpenList 的夸克转码说明](https://openlistteam.github.io/docs/zh/guide/drivers/quark.html) 和 [Kodi STRM 格式说明](https://kodi.wiki/view/Internet_video_and_audio_streams)。
 
-## 从 0.2.0 升级
+## 从 0.2.0 或 0.3.0 升级
 
-先在旧项目目录执行 `sudo bash manage.sh down`。将新版压缩包里的项目文件更新到同一目录，保留原本的 `.env`、`secrets/` 和 `mount/`。不要在仍挂载时解压覆盖。执行 `sudo bash manage.sh up`，根据提示输入飞牛的局域网 IPv4 地址，例如 `192.168.1.88`。已有 Cookie 可以继续使用。默认端口为 9868。请固定 NAS 局域网地址，避免端口或地址变化导致播放器缓存的 URL 失效。
+先在旧项目目录执行 `sudo bash manage.sh down`。确认服务已停止，再用新版项目文件覆盖同一目录下的旧版文件，包括隐藏的 .dockerignore。保留原有的 `.env`、`secrets/`、`mount/`、`strm/` 和 `state/` 目录。执行 `sudo bash manage.sh up`，缺少局域网地址时按提示填写。已有 Cookie 和播放密钥可继续使用。启动后执行 `sudo bash manage.sh admin`，按终端输出的地址打开管理中心。请尽量固定 NAS 地址，避免播放器缓存的 URL 失效。
 
 **请只在可信局域网使用。** 仅绑定配置的局域网地址，不要做公网端口转发。每个视频有独立的不可预测链接，不包含夸克 Cookie。任何能访问该服务并获得链接的人都可请求播放。不要分享 .strm 内容、完整跳转地址或 `secrets/strm.key`。密钥由启动脚本在本机随机生成，保留它可让地址在重启后保持稳定。密钥或挂载根目录改变后请重新扫描媒体库。
 
@@ -65,6 +86,7 @@ Cookie 相当于登录凭据，实际权限可能超过本应用的只读范围�
 
 ```bash
 sudo bash manage.sh status    # 检查容器和宿主机挂载
+sudo bash manage.sh admin     # 在自己的交互终端查看管理密钥
 sudo bash manage.sh scan      # 请求立即扫描，已有扫描时排队一次
 sudo bash manage.sh logs      # 最近 60 行日志
 sudo bash manage.sh cookie    # 交互更新 Cookie
@@ -100,6 +122,6 @@ Compose 将专用的 `./mount` 以 rshared 绑定到容器内 `/export`，在其
 
 ## 构建和验证范围
 
-离线包带有 src 目录、Dockerfile 和依赖许可。可选源码构建命令为 `docker build -t quarkmount-local:0.3.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、播放密钥、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
+离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.4.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
 
-已验证 Docker Compose 配置、脚本语法、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。17 项测试通过，包含模拟夸克响应的 HTTP 302 测试和本地 STRM 文件生成测试。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。
+已验证 Docker Compose 配置、脚本语法、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。22 项测试通过，覆盖 Web 管理权限、搜索分页、设置持久化、扫描调度、模拟夸克响应的 302 跳转及本地 STRM 生成。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。

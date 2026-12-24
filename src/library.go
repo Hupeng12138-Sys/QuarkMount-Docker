@@ -92,6 +92,7 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 		return 0, 0, e
 	}
 	pending := map[string]string{}
+	var items []mediaItem
 	active := map[string]string{}
 	type job struct{ fid, prefix string }
 	queue := []job{{l.root, ""}}
@@ -103,7 +104,7 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 		if err != nil {
 			return 0, 0, err
 		}
-		for _, v := range l.project(entries) {
+		for i, v := range l.project(entries) {
 			if v.Name == "" || v.Name == "." || v.Name == ".." || strings.ContainsAny(v.Name, "/\x00") {
 				return 0, 0, malformed
 			}
@@ -116,9 +117,15 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 				continue
 			}
 			if v.Inline != "" {
+				if l.panel != nil {
+					items = append(items, mediaItem{Path: p, Name: entries[i].Name, Size: entries[i].Size, Updated: entries[i].Updated, Token: l.token(v.ID)})
+				}
 				pending[p] = v.Inline
 				active[l.token(v.ID)] = v.ID
 			}
+		}
+		if l.panel != nil {
+			l.panel.progress(len(pending))
 		}
 		if len(queue) > 0 {
 			select {
@@ -180,6 +187,9 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 	state, e := json.Marshal(catalog{Files: next})
 	if e == nil {
 		e = atomicWrite(dir, indexFile, state, 0600)
+	}
+	if e == nil && l.panel != nil {
+		l.panel.publish(items, next, conflicts)
 	}
 	return len(pending), changed, e
 }

@@ -66,7 +66,7 @@ func (n *Node) listing(ctx context.Context) ([]Entry, map[string]int, syscall.Er
 		if err != nil {
 			return nil, nil, syscall.EIO
 		}
-		if v := n.d.video; v != nil && !v.conf.Original {
+		if v := n.d.video; v != nil && !v.original() {
 			entries = v.project(entries)
 		}
 		idx := make(map[string]int, len(entries))
@@ -126,6 +126,11 @@ func (r *Reader) Read(ctx context.Context, dst []byte, off int64) (fuse.ReadResu
 func serve(c Config) error {
 	d := newDrive(c.Cookie)
 	d.video = newLibrary(d, c)
+	panel, err := newPanel(d.video, c, "/state", mounted)
+	if err != nil {
+		return err
+	}
+	d.video.panel = panel
 	trigger := make(chan struct{}, 1)
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGUSR1)
@@ -142,9 +147,6 @@ func serve(c Config) error {
 	ttl := 5 * time.Second
 	srv, err := fs.Mount("/dev/fd/3", root, &fs.Options{MountOptions: fuse.MountOptions{MaxWrite: 128 << 10, DisableXAttrs: true}, AttrTimeout: &ttl, EntryTimeout: &ttl})
 	if err != nil {
-		return err
-	}
-	if _, err = d.list(context.Background(), c.Root, true); err != nil {
 		return err
 	}
 	stop, err := d.video.start(":9868", "/library", trigger)

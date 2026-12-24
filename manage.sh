@@ -8,13 +8,20 @@ dest="$p/Quark"
 die(){ printf '错误：%s\n' "$*" >&2; exit 1; }
 action=${1:-help}
 case "$action" in
-  up|cookie|prepare|status|logs|down|release|scan) ;;
-  *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan}"; exit 0;;
+  up|cookie|prepare|status|logs|down|release|scan|admin) ;;
+  *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan|admin}"; exit 0;;
 esac
 [[ $EUID -eq 0 ]] || die "请使用 sudo bash manage.sh $action"
-for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key strm .env; do
+for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key secrets/admin.key strm state .env; do
   [[ ! -L "$name" ]] || die "$name 不允许是符号链接"
 done
+if [[ $action == admin ]]; then
+  [[ -f secrets/admin.key && -t 1 ]] || die "请先运行 up，然后在交互终端中查看密钥"
+  printf 'Web 管理密钥（请勿分享）：'
+  cat secrets/admin.key
+  printf '\n'
+  exit 0
+fi
 case "$(uname -m)" in
   x86_64|amd64) arch=amd64;;
   aarch64|arm64) arch=arm64;;
@@ -99,6 +106,17 @@ if [[ $action == up ]]; then
   fi
   [[ -f secrets/strm.key && $(wc -c <secrets/strm.key) -eq 32 ]] || die "播放密钥长度不正确"
   chmod 600 secrets/strm.key
+  if [[ ! -e secrets/admin.key ]]; then
+    od -An -N24 -tx1 /dev/urandom | tr -d '[:space:]' >secrets/admin.key
+  fi
+  [[ -f secrets/admin.key && $(wc -c <secrets/admin.key) -eq 48 ]] || die "管理密钥长度不正确"
+  chmod 600 secrets/admin.key
+  if [[ ! -d state ]]; then
+    mkdir -m 0700 state
+    chown "$owner" state
+  fi
+  [[ "$(stat -c %u state)" == "$owner" ]] || die "请检查 state 目录所有者和 OWNER_UID"
+  chmod 0700 state
   if [[ ! -d strm ]]; then
     mkdir -m 0700 strm
     chown "$owner" strm
@@ -116,6 +134,9 @@ if [[ $action == up ]]; then
     if ours && dc exec -T quarkmount /quarkmount health >/dev/null 2>&1; then
       printf '已验证宿主机挂载：%s\n' "$dest"
       printf '本地 STRM 媒体目录：%s/strm （后台扫描中，可通过 logs 查看进度）\n' "$base"
+      web_host=$(sed -n 's/^STRM_HOST=//p' .env)
+      web_port=$(sed -n 's/^STRM_PORT=//p' .env)
+      printf 'Web 管理：http://%s:%s/  运行 sudo bash manage.sh admin 查看管理密钥。\n' "$web_host" "${web_port:-9868}"
       exit 0
     fi
     sleep 1

@@ -1,4 +1,4 @@
-# Optional source build: docker build -t quarkmount-local:0.3.0 .
+# Optional source build: docker build -t quarkmount-local:0.4.0 .
 FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY src/go.mod src/go.sum ./

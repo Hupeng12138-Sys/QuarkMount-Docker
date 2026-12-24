@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>云盘桥 · 管理中心</title>
+<style>
+*{box-sizing:border-box} [hidden]{display:none!important} :root{--ink:#192f37;--light:#677c86;--green:#007d70;--deep:#073a40;--stroke:#e1e9e8;--bg:#f5f8f8;--soft:#e7f6f1;--aside:220px}
+body{margin:0;background:var(--bg);font:14px/1.55 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,form{margin:0}button,input,select{font:inherit;color:inherit}button,a,select{cursor:pointer;-webkit-tap-highlight-color:transparent}button,a{background:none;border:0;padding:0;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;color:inherit;transition:background .16s,color .16s,box-shadow .16s}button:disabled{opacity:.45;cursor:default}button:not(:disabled):hover,a:hover{color:var(--green)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #5dd5bd;outline-offset:2px}button:active:not(:disabled){transform:translateY(1px)}
+.i{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:inline-block;vertical-align:middle;flex:none}
+.row,.between,.brand,.who,.actions,.cell,.nav,.metric,.eyebrow{display:flex;align-items:center;gap:12px}.between{justify-content:space-between}.row{gap:8px;flex-wrap:wrap}.muted,small{color:var(--light);font-size:13px}.small{font-size:12px}.strong{font-weight:600}.sep{width:1px;height:13px;background:#a6c6c1;margin:0 5px}.mono{font-variant-numeric:tabular-nums}.cut{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:block;min-width:0;max-width:100%}h1{font-size:25px;letter-spacing:-.5px;font-weight:690}h2{font-size:17px;font-weight:660}h3{font-size:15px}
+.side{position:fixed;inset:0 auto 0 0;background:linear-gradient(162deg,#102f36,#0a222b 84%);color:#c0d3d6;width:var(--aside);padding:29px 17px 22px;display:flex;flex-direction:column;z-index:3}
+.brand{padding-left:10px;color:#fff;gap:11px}.logo{width:38px;height:38px;flex:none}.brand strong{display:block;font-size:20px;font-weight:650;letter-spacing:1.5px;line-height:1.2}.brand small{display:block;font-size:10px;font-weight:500;color:#a6bec2;letter-spacing:1.5px;margin-top:2px}
+.nav{display:flex;flex-direction:column;align-items:stretch;gap:7px;margin-top:44px}.nav button{justify-content:start;gap:14px;padding:12px 15px;border-radius:10px;font-size:14px;position:relative}.nav button:hover:not(:disabled),.who button:hover:not(:disabled){color:white;background:#ffffff0e}.nav button.on,.nav button.on:hover{color:#9bf3dc;background:#1c4b4d;font-weight:650}.nav button.on::after{content:"";margin-left:auto;width:6px;height:6px;border-radius:50%;background:#63dfbc}
+.sideend{margin-top:auto}.who{padding:20px 6px 0;border-top:1px solid #ffffff20;color:#e1eded}.who small{color:#93aeb4;font-size:11px}.who button{margin-left:auto}.avatar{width:36px;height:36px;background:#244852;border:1px solid #345561;border-radius:50%;display:grid;place-items:center;color:#a5e9db}.who .icon{color:#a6bfc5}
+main{margin-left:var(--aside);padding:30px clamp(24px,3.4vw,62px) 40px;min-height:100vh}.wrap{max-width:1360px;margin:auto}.top{margin-bottom:24px;min-height:43px}.top .actions{gap:10px}
+.btn,.icon{border-radius:9px;white-space:nowrap;font-weight:550}.btn{padding:0 16px;height:40px;background:#fff;border:1px solid #d8e3e2;font-size:13px;box-shadow:0 1px 2px #19363606}.btn:not(:disabled):hover{background:#f0faf6;border-color:#b0d9d2}.btn.primary{background:var(--green);color:white;border-color:var(--green);box-shadow:0 2px 4px #007d7018}.primary:not(:disabled):hover{background:#00695e;color:white}.btn .i{width:17px;height:17px}
+.icon{height:32px;width:32px;color:#607981}.icon:hover:not(:disabled),a.icon:hover{background:#e4f5ef}.icon .i{height:17px;width:17px}.link{font-size:13px;color:var(--green);font-weight:570;gap:3px}.link .i{width:16px}
+.card{background:white;border:1px solid var(--stroke);border-radius:16px;box-shadow:0 2px 4px #103b4203;overflow:hidden}.hero{background:#def5ed;position:relative;border:1px solid #cbe7df;border-radius:17px;overflow:hidden;min-height:190px;display:flex;align-items:center;isolation:isolate}.scene{position:absolute;right:0;bottom:0;height:100%;width:100%;z-index:-1;pointer-events:none}.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#e1f5ed 12%,#e1f5eded 28%,#e1f5ed00 63%);z-index:0}.heroText{position:relative;padding:27px 31px;color:#133f43;max-width:100%}.heroText h2{font-size:25px;letter-spacing:.4px}.heroText .path{margin:9px 0 24px;font-size:14px;color:#476764}.heroText .path .i{width:17px}.heroText .detail{font-size:13px;gap:10px;color:#345e5e}.heroText .detail .i{width:16px}
+.pill{display:inline-flex;align-items:center;white-space:nowrap;gap:6px;padding:4px 10px;border-radius:30px;font-size:12px;color:#007862;background:#def7ed;font-weight:550}.pill:before{content:"";background:currentColor;border-radius:50%;height:6px;width:6px}.heroText .pill{background:#fff9;margin-left:6px}.bad{color:#ad3f2d;background:#fff0e9}.busy{color:#3866c5;background:#eaf1ff}.notice{display:flex;gap:10px;border:1px solid #f7cfab;padding:13px 18px;align-items:center;margin-bottom:18px;border-radius:11px;background:#fff5ea;color:#994226}.notice .link{margin-left:auto;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin:19px 0 23px}.metric{padding:21px 18px;gap:14px}.metric strong{display:block;font-size:25px;line-height:1.25;letter-spacing:-.55px;margin-top:5px;font-weight:650;font-variant-numeric:tabular-nums}.metric strong small{font-size:13px;font-weight:500;letter-spacing:0;margin-left:5px}.square{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:13px;color:var(--green);background:#e2f6ef}.square .i{width:23px;height:23px}.violet{background:#f0edfc;color:#7760c7}.blue{background:#e8f1ff;color:#4675cf}.orange{background:#fff1df;color:#bb7623}
+.cardhead{padding:19px 24px}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed}th,td{padding:13px 18px;border-bottom:1px solid #edf1f1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}th{background:#f8fafa;color:#70858a;font-size:12px;font-weight:550;padding-block:10px}td{color:#50646d;font-size:13px;font-variant-numeric:tabular-nums}th:first-child,td:first-child{padding-left:24px}th:last-child,td:last-child{padding-right:24px}tr:last-child td{border:0}tbody tr:hover{background:#f9fcfb}.cell{gap:12px}.cell>div:last-child{min-width:0}.cell strong{font-size:14px;color:#203840;font-weight:570}.cell small{font-size:12px;color:#7b9096;margin-top:1px}.file{width:35px;height:39px;border-radius:8px;display:grid;place-items:center;flex:none;position:relative}.file .i{width:19px;height:19px}.right{text-align:right}.ops{display:flex;justify-content:flex-end;gap:5px}.ops a:first-child{color:var(--green)}.empty{text-align:center;padding:50px 20px;color:var(--light);font-size:14px;white-space:normal}.empty .i{display:block;margin:0 auto 12px;width:32px;height:32px;color:#8ab7ab}
+input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:9px;height:40px;padding:0 12px;font-size:14px}input::placeholder{color:#8b9da4}.search{display:flex;align-items:center;position:relative}.search .i{position:absolute;left:12px;color:#71858a;width:16px}.search input{width:310px;padding-left:38px;background:#fafcfc}.pager{padding:16px 24px;border-top:1px solid var(--stroke)}.pager .icon{border:1px solid var(--stroke)}
+.settings{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:start}.block{padding:24px}.block h2{display:flex;align-items:center;gap:9px;margin-bottom:9px}.block h2 .i{color:var(--green)}.field{padding:20px 0;border-bottom:1px solid #eef2f1}.field label,.field b{display:block;font-weight:570;margin-bottom:7px}.field select{width:100%}.field .muted{margin-top:7px}.field .between{flex-wrap:wrap}.switch{appearance:none;position:relative;border:0;width:42px;height:24px;background:#d0ddde;border-radius:20px;cursor:pointer}.switch:checked{background:var(--green)}.switch:before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:white;transition:transform .18s}.switch:checked:before{transform:translateX(18px)}.kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;border-bottom:1px solid #eef2f1;padding:15px 0}.kv span{color:var(--light);white-space:nowrap}.kv b{overflow-wrap:anywhere;text-align:right;font-weight:560}.tip{border-radius:10px;color:#396263;background:#eff8f5;padding:15px;margin-top:20px;font-size:13px}.tip code,.hint code{user-select:all;display:block;margin-top:6px;font-size:13px;word-break:break-all}.tools{display:flex;gap:12px;flex-wrap:wrap;margin-top:23px}
+#login{min-height:100vh;padding:22px;display:grid;place-items:center;background:#eef6f3}.auth{width:min(430px,100%);border-radius:23px;box-shadow:0 20px 65px #154c4514}.auth .hero{min-height:172px;border:0;border-radius:0}.auth .hero .scene{width:170%;right:-8%}.auth .hero:before{background:linear-gradient(#e4f7f180,transparent)}.auth .brand{position:absolute;left:20px;top:23px;color:#123f43}.auth .brand small{color:#3e696b}.loginbody{padding:28px 32px 32px}.loginbody input,.loginbody .btn{width:100%;height:44px}.loginbody input{margin:20px 0 13px}.loginbody h1{font-size:22px;margin-bottom:4px}.hint{margin-top:18px;color:var(--light);font-size:13px}.hint code{color:#2d5255}.loginbody .error{color:#b04735;margin:0 0 12px}.toast{position:fixed;bottom:25px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;z-index:30;background:#12393e;color:white;padding:12px 20px;border-radius:10px;box-shadow:0 9px 30px #09262920}.spin{animation:rot 1.4s linear infinite}@keyframes rot{to{transform:rotate(360deg)}}
+#demo{font-size:12px;color:#775a25;background:#fff1d6;padding:4px 10px;border-radius:8px}.hist td{white-space:normal}.hist td small{font-size:12px;display:block}.hist th:first-child{width:24%}.hist th:last-child{width:30%}
+@media(max-width:1140px){:root{--aside:185px}.metric{padding:17px 13px;gap:9px}.metric strong{font-size:21px}.square{width:37px;height:37px}.grid{gap:11px}.side{padding-inline:12px}.brand{padding-left:5px}.cell{gap:8px}td,th{padding-inline:10px}.heroText{padding:24px}.side .brand small{font-size:9px}}
+@media(max-width:990px){.grid{grid-template-columns:1fr 1fr}.settings{grid-template-columns:1fr}.files tr>*:nth-child(3){display:none}.files tr>*:first-child{width:auto!important}.heroText{padding:22px}.heroText h2{font-size:22px}.hero:before{background:linear-gradient(90deg,#dff5ed 8%,#dff5eddf 38%,#dff5ed05 80%)}}
+@media(max-width:790px){.side{position:relative;width:100%;padding:15px 16px 0;display:grid;grid-template-columns:1fr auto;align-items:center}.nav{margin:14px 0 0;grid-column:1/-1;grid-row:2;flex-direction:row;justify-content:space-between;gap:4px}.nav button{flex:1;padding:10px 4px;justify-content:center;gap:6px;border-radius:8px 8px 0 0;font-size:13px}.nav button.on::after{display:none}.nav .i{width:16px}.sideend{grid-column:2;grid-row:1}.who{padding:0;border:none}.avatar,.who .strong{display:none}.side .logo{width:32px;height:32px}.side .brand strong{font-size:17px}main{margin:0;padding:20px 16px 30px}.top{margin-bottom:16px}.hero{min-height:169px}.heroText .path{margin-bottom:19px}.grid{margin:14px 0}.side .brand{gap:8px}.auth .hero{min-height:150px}h1{font-size:21px}.hist th:last-child{width:29%}.hist th:first-child{width:32%}.hist tr>*:nth-child(3){display:none}.top .actions{gap:6px}}
+@media(max-width:560px){.top .btn{height:36px;padding:0 11px}.top .secondary span{display:none}.heroText{padding:18px 16px}.heroText .detail{font-size:12px;gap:5px}.hero .scene{width:127%;right:-11%}.hero:before{background:linear-gradient(90deg,#e1f5edf7,#e1f5edda 45%,#e1f5ed1c 92%)}.heroText h2{font-size:20px}.heroText .pill{margin-left:0}.metric{gap:9px;padding:14px 11px}.metric strong{font-size:19px}.square{width:32px;height:32px;border-radius:10px}.square .i{width:18px}.metric .muted{font-size:12px}.cardhead{padding:15px;flex-wrap:wrap}.cardhead h2{font-size:16px}.search,.search input{width:100%}.pager{padding:13px}.files tr>*:nth-child(2){display:none}.files tr>*:last-child{width:103px!important;padding-right:8px;padding-left:0}.ops{gap:0}.icon{width:30px}.cell strong{font-size:13px}.file{width:30px;height:34px}.file .i{width:16px}.files tr>*:first-child,.hist tr>*:first-child{padding-left:13px}.hist td,.hist th{padding:12px 5px;font-size:12px}.hist th:last-child,.hist td:last-child{padding-right:10px}.hist .pill{font-size:11px;padding:3px 6px}.block{padding:18px}.top #demo{font-size:10px;padding:2px 4px}.top .row{gap:5px}.nav .i{display:none}.loginbody{padding:24px}.nav button{font-size:13px}.heroText .path{font-size:13px}.notice{font-size:12px;padding:12px;flex-wrap:wrap}}
+</style></head><body><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b4e5dd"/><stop offset=".65" stop-color="#e4f5df"/><stop offset="1" stop-color="#89cdc2"/></linearGradient>
+<linearGradient id="sea" x2="0" y2="1"><stop stop-color="#97d8c7"/><stop offset="1" stop-color="#4dada9"/></linearGradient>
+<linearGradient id="brand" x2=".85" y2="1"><stop stop-color="#4be0bc"/><stop offset="1" stop-color="#0d9f93"/></linearGradient>
+<symbol id="mark" viewBox="0 0 44 44"><rect width="44" height="44" rx="13" fill="url(#brand)"/><path d="M11 28C3 22 10 14 15 15C17 5 32 7 32 17C38 17 40 25 34 28" fill="none" stroke="#fff" stroke-width="3.1" stroke-linecap="round"/><path d="M10 33Q22 16 34 33M15 25V34M29 25V34" stroke="#fff" stroke-width="2.6" stroke-linecap="round" fill="none"/></symbol>
+<g id="pine"><path d="M0 0l-4 10 2-1-5 10 3-1-5 11 7-2v6h4v-6l7 2-5-11 3 1L2 9l2 1Z"/></g>
+<g id="birds" fill="none" stroke="#437e7b" stroke-width="1.65" stroke-linecap="round"><path d="M0 0q5-1 9 4q3-6 9-6M26 12q4 0 6 3q3-4 6-4M-16 15q3-1 5 2q3-3 6-3"/></g>
+<symbol id="land" viewBox="0 0 1000 200" preserveAspectRatio="xMaxYMid slice">
+<rect width="1000" height="200" fill="url(#sky)"/>
+<circle cx="775" cy="79" r="45" fill="#fff6d6"/><circle cx="775" cy="79" r="53" fill="none" stroke="#fff9dc" opacity=".46"/>
+<g fill="#fff" opacity=".62"><path d="M479 57h114q0-7-17-7q-9-17-26-8q-17-29-40 5q-24-3-31 10M848 34h89q-4-7-19-7q-13-23-30-5q-10-7-21 6q-14-1-19 6"/><rect x="565" y="62" width="61" height="2" rx="1"/><rect x="812" y="44" width="51" height="2" rx="1"/></g>
+<path d="M0 130 335 108 421 69 488 100 585 59 606 66 626 61 694 105 752 114 861 77 881 80 944 44 1000 61V180H0Z" fill="#a3d8c8"/>
+<path d="m511 104 74-45 21 7 20-5 54 36-56-22-13 7-22-11-22 14-6-4Z" fill="#c7ead8"/>
+<path d="M270 151Q390 42 508 100T714 129Q780 125 879 88T1000 40V185H270Z" fill="#78c3b6"/>
+<path d="M450 170C503 122 507 104 573 122S655 145 749 133S926 60 1000 74V178H450Z" fill="#56aaa3"/>
+<path d="M381 145H1000V200H381Z" fill="url(#sea)"/>
+<g stroke="#e3f5dc" opacity=".78" stroke-width="1.6" stroke-linecap="round"><path d="M656 155h59m18 0h54m-86 9h42m23-4h35m-73 14h56m-32 7h28m-68 9h42m-147-32h18m20 18h22m126-6h42m-32 16h19"/></g>
+<use href="#birds" transform="translate(677 38) scale(.94)"/>
+<g fill="#216b6d"><path d="M577 119h407v6H577zM599 124h9v21h-9zm337-1h8v28h-8z"/><path d="M642 152V72h8v80zm210 1V72h8v81z"/><path d="M636 151h20v4h-20zm210 0h20v4h-20z"/></g>
+<g fill="none" stroke="#256b6d"><path stroke-width="2.7" d="M529 119q60-8 117-43q105 80 210 0q51 32 117 43"/><path stroke-width="1.35" d="M539 116H972M561 114v5m12-8v8m12-12v12m12-18v18m12-23v23m12-30v30m12-36v36m26-34v34m12-26v26m12-20v20m12-15v15m12-10v10m12-7v7m12-5v5m42-5v5m12-8v8m12-11v11m12-15v15m12-20v20m12-27v27m12-35v35m23-36v36m12-30v30m12-24v24m12-19v19m12-14v14m12-10v10m12-7v7"/></g>
+<path fill="#297e7b" d="M270 170q107-57 180-57c52 0 101-7 142 19l53 22-109 34-266-2ZM1000 72q-47 23-84 58l-48 23 132 35Z"/>
+<g fill="#297e7b"><use href="#pine" transform="translate(506 85)"/><use href="#pine" transform="translate(531 84) scale(1.4)"/><use href="#pine" transform="translate(556 98)"/><use href="#pine" transform="translate(578 104) scale(.94)"/><use href="#pine" transform="translate(955 73) scale(1.2)"/><use href="#pine" transform="translate(927 102) scale(.8)"/></g>
+<path fill="#16595f" d="M1000 131q-60-2-93 18l-76 28 98 12-44 11h115ZM312 165q77-50 140-33t122 27l36 14-113 27H312Z"/>
+<g fill="#16595f"><use href="#pine" transform="translate(972 63) scale(2.6)"/><use href="#pine" transform="translate(990 86) scale(2.2)"/><use href="#pine" transform="translate(945 94) scale(1.8)"/><use href="#pine" transform="translate(922 121) scale(1.2)"/><use href="#pine" transform="translate(466 85) scale(2.1)"/><use href="#pine" transform="translate(498 105) scale(1.5)"/><use href="#pine" transform="translate(525 125)"/></g>
+<path d="M410 200h260l-49-8-21-6-90-12-100-11zM1000 155l-48 5-65 28-42 12h155Z" fill="#0c474e"/>
+<g fill="#0c474e"><use href="#pine" transform="translate(981 111) scale(2.3)"/><use href="#pine" transform="translate(955 125) scale(1.55)"/><use href="#pine" transform="translate(934 143) scale(1.22)"/></g>
+</symbol>
+</defs></svg>
+<section id="login" hidden>
+<form class="auth card" id="loginform">
+<div class="hero"><svg class="scene"><use href="#land"/></svg><div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云盘桥</strong><small>QUARKMOUNT</small></div></div></div>
+<div class="loginbody"><h1>登录管理中心</h1><p class="muted">使用这台飞牛 NAS 的管理密钥登录。</p>
+<input id="key" type="password" autocomplete="current-password" placeholder="输入管理密钥" aria-label="管理密钥" maxlength="100" required><p id="err" class="error" hidden></p>
+<button type="submit" class="btn primary">进入管理中心</button>
+<div class="hint">在飞牛项目目录运行以下命令查看密钥<code>sudo bash manage.sh admin</code></div></div></form></section>
+<div id="app" hidden>
+<aside class="side">
+<div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云盘桥</strong><small>QUARKMOUNT</small></div></div>
+<nav class="nav" id="nav" aria-label="功能导航"></nav>
+<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.4.0</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
+</aside>
+<main><div class="wrap">
+<header class="top between"><div class="row"><h1 id="title">概览</h1><span id="demo" hidden>演示数据</span></div><div class="actions"><button id="refresh" aria-label="刷新状态" class="btn secondary" title="刷新状态"></button><button id="scan" class="btn primary">立即扫描</button></div></header>
+<div id="notice" class="notice" role="status" hidden></div>
+<section id="overview">
+<div class="hero"><svg class="scene" aria-hidden="true"><use href="#land"/></svg>
+<div class="heroText"><div class="row"><h2>夸克网盘</h2><span class="pill" id="mounted">正在检测</span></div>
+<div class="row path"><span data-i="folder"></span><span>mount/Quark</span></div>
+<div class="row detail"><span data-i="shield"></span>只读挂载<i class="sep"></i><span data-i="bolt"></span>302 直连<i class="sep"></i><span id="modeText">STRM 模式</span></div></div></div>
+<div class="grid" id="metrics"></div>
+</section>
+<section class="card" id="files">
+<div class="between cardhead"><h2 id="listtitle">最近更新</h2><button class="link" id="showall">查看全部</button><div class="search" id="searchwrap" hidden><span data-i="search"></span><input type="search" id="query" placeholder="搜索视频名称或文件夹" aria-label="搜索视频名称或文件夹"></div></div>
+<table class="files"><thead><tr><th>视频名称</th><th style="width:15%">源文件大小</th><th style="width:21%">网盘更新时间</th><th class="right" style="width:148px">操作</th></tr></thead><tbody id="rows"></tbody></table>
+<div id="pager" class="between pager" hidden><small id="total"></small><div class="row"><button id="prev" class="icon" aria-label="上一页" data-i="left"></button><span id="page" class="mono"></span><button id="next" class="icon" aria-label="下一页" data-i="right"></button></div></div>
+</section>
+<section id="history" hidden><div class="card"><div class="cardhead between"><h2>扫描历史</h2><small>本次运行 · 最近 50 条</small></div><table class="hist"><thead><tr><th>开始时间</th><th>视频数</th><th>更新数</th><th>耗时</th><th>运行状态</th></tr></thead><tbody id="runs"></tbody></table></div></section>
+<section id="settings" class="settings" hidden>
+<form id="config" class="card block"><h2><span data-i="sliders"></span>扫描与挂载</h2><p class="muted">保存后自动应用，下次启动时保留。</p>
+<div class="field"><div class="between"><div><b>定时扫描</b><span class="muted">启动时始终扫描一次</span></div><input type="checkbox" id="automatic" class="switch" aria-label="定时扫描"></div></div>
+<div class="field"><div class="between"><label for="minutes" style="margin:0">扫描间隔</label><div class="row"><input type="number" style="width:112px" id="minutes" min="5" max="10080" step="1" required><small>分钟</small></div></div><p class="muted">从上次完成时算起，可设为 5 至 10080 分钟。</p></div>
+<div class="field"><label for="mode">挂载目录中的视频</label><select id="mode"><option value="strm">显示 STRM 播放入口</option><option value="original">显示原视频文件</option></select><p class="muted">两种模式都会生成本地 STRM 文件。切换后请等待约 45 秒再刷新挂载目录。</p></div>
+<div class="tools"><button type="submit" class="btn primary" id="save">保存设置</button><button class="btn" type="button" id="reset">撤销修改</button></div>
+</form>
+<div class="card block"><h2><span data-i="server"></span>连接信息</h2><div id="connection"></div><div class="tools"><button id="check" class="btn" type="button">检测夸克连接</button></div>
+<div class="tip">Cookie 仅保存在飞牛。需要更新时，在项目目录执行<code>sudo bash manage.sh cookie<br>sudo bash manage.sh up</code></div></div>
+</section>
+</div></main></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script nonce="__NONCE__">
+'use strict';
+const preview=false;
+/*DEMO*/
+const $=id=>document.getElementById(id);
+const paths={
+home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+film:'M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2zM10 9l5 3-5 3z',
+history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
+settings:'M10 2h4l.6 2.4 2 .9 2.1-1.2 2.9 3-1.3 2.1.7 1.8 2 .5v3l-2 .5-.9 2 1 1.9-2.5 2.5-2.2-1.2-1.9.7-.6 2.1h-4l-.5-2.2-1.8-.8-2 1L2.8 18l1.1-1.9-.8-1.9L1 13.6v-3.3l2.2-.5.9-2-1.2-2 2.8-2.5 2.1 1.2 1.8-.6zM15.6 12a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 0 1 7.2 0',
+sliders:'M3 6h5m4 0h9M3 18h9m4 0h5M3 12h12m4 0h2M8 4v4h4V4zM15 10v4h4v-4zM12 16v4h4v-4z',
+refresh:'M20 10a8.2 8.2 0 0 0-14-4L3 9m0-6v6h6m-5 5a8.2 8.2 0 0 0 14 4l3-3m0 6v-6h-6',
+scan:'M3 9V5q0-2 2-2h4M15 3h4q2 0 2 2v4M3 15v4q0 2 2 2h4M21 15v4q0 2-2 2h-4M2 12h20',
+user:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0',
+exit:'M10 3H4v18h6m-1-9h13m-5-5 5 5-5 5',
+folder:'M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2zM2 10h20',
+shield:'M12 2Q8 5 3.5 5.5V11Q4 18 12 22q8-4 8.5-11V5.5Q16 5 12 2zM8 12l3 3 5-6',
+bolt:'M14 2 4 14h7l-1 8 10-13h-7z',
+clock:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M12 6v6l4 2',
+layers:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+plus:'M12 8v8M8 12h8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0',
+right:'M9 5l7 7-7 7',left:'M15 5l-7 7 7 7',
+play:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M10 8.5l5.5 3.5-5.5 3.5z',
+copy:'M9 8h10q2 0 2 2v9q0 2-2 2H9q-2 0-2-2v-9q0-2 2-2zM3 15V5q0-2 2-2h10',
+download:'M12 3v12m-5-5 5 5 5-5M3 16v3q0 2 2 2h14q2 0 2-2v-3',
+search:'M17.5 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0m-2 5.5L22 22',
+server:'M3 4h18v6H3zM3 14h18v6H3zM7 7h1m-1 10h1',
+warn:'M10 4Q12 1 14 4l8 14q1 2-2 2H4q-3 0-2-2zM12 9v4m0 3v.3',
+ok:'M4 12l5 5 11-11'
+};
+const ic=(n,cls='')=>'<svg aria-hidden="true" class="i '+cls+'" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>';
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i));
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const tabs=[['概览','home'],['视频库','film'],['扫描记录','history'],['系统设置','settings']];
+$('nav').innerHTML=tabs.map(([title,n],i)=>'<button data-tab="'+i+'">'+ic(n)+title+'</button>').join('');
+$('refresh').innerHTML=ic('refresh')+'<span>刷新</span>';$('showall').innerHTML='查看全部'+ic('right');
+$('demo').hidden=!preview;
+let statusData=null,tab=0,page=1,items=[],timer,debounce,toastTimer,serial=0,mediaReq=0,active=false;
+function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3200)}
+function lock(){clearTimeout(timer);active=false;serial++;mediaReq++;$('login').hidden=false;$('app').hidden=true;$('key').value='';$('err').hidden=true;$('rows').replaceChildren();$('query').value='';items=[];statusData=null;tab=0;page=1}
+async function api(route,body){
+ if(preview)return demoRequest(route,body);
+ let r=await fetch('/api/admin/'+route,{method:body?'POST':'GET',headers:{'X-QuarkMount':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
+ if(!r.ok){let msg=(await r.text()).trim();if(r.status===401&&route!=='login')lock();throw Error(msg||'请求失败，请稍后重试')}
+ return r.status===204?null:r.json();
+}
+const fmt=n=>Number(n).toLocaleString('zh-CN'),pad=n=>String(n).padStart(2,'0');
+function date(n,short=false){if(!n)return '—';let d=new Date(n<1e11?n*1000:n);let t=pad(d.getHours())+':'+pad(d.getMinutes());if(short&&d.toDateString()===new Date().toDateString())return t;return (short?'':d.getFullYear()+'-')+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+t}
+function size(n){if(!n)return '—';let k=Math.min(4,Math.floor(Math.log(n)/Math.log(1024)));return (n/1024**k).toFixed(k<2?0:2)+' '+['B','KB','MB','GB','TB'][k]}
+const tag=(s,cls='')=>'<span class="pill '+cls+'">'+esc(s)+'</span>';
+function metric(i,c,label,value,unit=''){return '<div class="metric card"><div class="square '+c+'">'+ic(i)+'</div><div><div class="muted">'+label+'</div><strong>'+value+(unit?'<small>'+unit+'</small>':'')+'</strong></div></div>'}
+function render(){
+ const s=statusData,last=s.Runs?.[0],ps=s.Prefs;let notice='';
+ $('mounted').outerHTML=tag(s.Mounted?'已挂载':'挂载异常',s.Mounted?'':'bad').replace('<span ','<span id="mounted" ');
+ $('modeText').textContent=ps.Original?'原文件模式':'STRM 模式';
+ $('scan').disabled=s.Running;$('scan').innerHTML=ic(s.Running?'refresh':'scan',s.Running?'spin':'')+(s.Running?'扫描中':'立即扫描');
+ if(!s.Mounted)notice='未检测到只读挂载，请检查容器和目录传播设置。';
+ else if(s.Running)notice='正在扫描 '+fmt(s.Dirs)+' 个目录，已发现 '+fmt(s.Found)+' 个视频。';
+ else if(last?.Error)notice=last.Error;
+ else if(last?.Skipped)notice='已跳过 '+last.Skipped+' 个同名或手动修改的文件。';
+ $('notice').hidden=!notice;$('notice').className=s.Running?'notice busy':'notice';
+ $('notice').innerHTML=ic(s.Running?'refresh':'warn',s.Running?'spin':'')+'<span>'+esc(notice)+'</span>';
+ let interval=ps.Automatic?ps.Minutes%60===0?ps.Minutes/60:ps.Minutes:'关闭';
+ $('metrics').innerHTML=metric('film','','视频总数',fmt(s.Count),'部')+metric('layers','blue','本次更新',!last||last.Error?'—':fmt(last.Changed),'个')+metric('clock','violet','上次扫描',date(last?.Finished,true))+metric('refresh','orange','自动扫描',interval,ps.Automatic?(ps.Minutes%60===0?'小时':'分钟'):'');
+ $('runs').innerHTML=(s.Runs||[]).map(v=>'<tr><td>'+date(v.Started,true)+'</td><td>'+v.Count+'</td><td>'+v.Changed+'</td><td>'+Math.max(.1,(v.Finished-v.Started)/1000).toFixed(1)+' 秒</td><td>'+tag(v.Error?'失败':'已完成',v.Error?'bad':'')+(v.Error?'<small>'+esc(v.Error)+'</small>':v.Skipped?'<small>跳过 '+v.Skipped+' 个文件</small>':'')+'</td></tr>').join('')||'<tr><td class="empty" colspan="5">暂无已完成的扫描</td></tr>';
+ $('connection').innerHTML=[['网盘目录',s.Root==='0'?'全部文件':s.Root],['访问范围',s.Shared?'共享只读':'仅所有者和管理员'],['播放地址',s.Base],['本地媒体库','strm/'],['下次扫描',s.Running?'完成后计算':date(s.Next,true)]].map(([a,b])=>'<div class="kv"><span>'+a+'</span><b>'+esc(b)+'</b></div>').join('');
+}
+function fill(){let p=statusData.Prefs;$('automatic').checked=p.Automatic;$('minutes').value=p.Minutes;$('mode').value=p.Original?'original':'strm'}
+async function videos(){
+ if(tab>1)return;
+ const id=++mediaReq,n=tab===0?5:15,q=tab?$('query').value:'';
+ let result=await api('videos?page='+page+'&size='+n+'&q='+encodeURIComponent(q));if(id!==mediaReq||!active)return;
+ let pages=Math.max(1,Math.ceil(result.Total/n));if(page>pages){page=pages;return videos()}
+ items=result.Items;$('total').textContent='共 '+fmt(result.Total)+' 个视频';$('page').textContent=page+' / '+pages;$('prev').disabled=page<=1;$('next').disabled=page>=pages;
+ const view=items.map((v,i)=>{
+  const d=v.Path.split('/').slice(0,-1).join(' / ')||'根目录';
+  const kind=/\.mkv$/i.test(v.Name)?'violet':/\.mp4$/i.test(v.Name)?'blue':/\.mov$/i.test(v.Name)?'orange':'';
+  const text=esc(v.Name);
+  return '<tr><td><div class="cell"><div class="file '+(kind||'')+'" style="'+(kind?'':'background:#e4f6ef;color:#168876')+'">'+ic('film')+'</div><div><strong class="cut" title="'+text+'">'+text+'</strong><small class="cut" title="'+esc(d)+'">'+esc(d)+'</small></div></div></td><td>'+size(v.Size)+'</td><td>'+date(v.Updated)+'</td><td><div class="ops"><a class="icon" data-act="play" data-id="'+i+'" href="'+(preview?'#':'/v/'+encodeURIComponent(v.Token))+'" target="_blank" rel="noreferrer" title="打开播放链接" aria-label="播放 '+text+'">'+ic('play')+'</a>'+[['copy','复制播放链接'],['download','下载 STRM']].map(([a,b])=>'<button class="icon" data-act="'+a+'" data-id="'+i+'" title="'+b+'" aria-label="'+b+' '+text+'">'+ic(a)+'</button>').join('')+'</div></td></tr>'}).join('');
+ $('rows').innerHTML=view||'<tr><td colspan="4" class="empty">'+ic('folder')+(q?'没有找到匹配的视频':statusData.Running?'正在整理媒体库…':'暂无视频，请检查目录或重新扫描')+'</td></tr>'
+}
+function navigate(t){
+ tab=t;page=1;mediaReq++;clearTimeout(debounce);
+ $('title').textContent=tabs[t][0];document.title=tabs[t][0]+' · 云盘桥';
+ $('nav').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('on',i===t);if(i===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ $('overview').hidden=t!==0;$('files').hidden=t>1;$('history').hidden=t!==2;$('settings').hidden=t!==3;
+ $('pager').hidden=t!==1;$('showall').hidden=t!==0;$('searchwrap').hidden=t!==1;$('listtitle').textContent=t===0?'最近更新':'全部视频';
+ if(t===3)fill();else if(t<=1)videos().catch(e=>toast(e.message));
+}
+async function refresh(force=false){
+ clearTimeout(timer);const ticket=++serial;
+ try{
+  let s=await api('status');if(ticket!==serial)return;
+  const old=statusData;statusData=s;render();
+  if(!active){active=true;$('app').hidden=false;$('login').hidden=true;navigate(tab)}
+  else if(force||s.Count!==old.Count||s.Runs?.[0]?.Finished!==old.Runs?.[0]?.Finished)await videos();
+ }catch(e){if(ticket!==serial)return;if(!active){lock();$('err').textContent=e.message;$('err').hidden=false}else{toast('暂时无法获取状态，将自动重试');$('mounted').textContent='连接中断';$('mounted').className='pill bad'}}
+ finally{if(active&&ticket===serial)timer=setTimeout(()=>refresh(),statusData?.Running?2200:12000)}
+}
+$('loginform').onsubmit=async e=>{e.preventDefault();let b=e.currentTarget.querySelector('button');b.disabled=true;
+ try{await api('login',{Key:$('key').value.trim()});$('key').value='';await refresh(true)}
+ catch(x){$('err').textContent=x.message;$('err').hidden=false}finally{b.disabled=false}};
+$('logout').onclick=async()=>{if(preview){toast('演示模式，无需登录');return}try{await api('logout',{});lock()}catch(e){toast(e.message)}};
+$('nav').onclick=e=>{let b=e.target.closest('[data-tab]');if(b)navigate(+b.dataset.tab)};
+$('showall').onclick=()=>navigate(1);
+$('refresh').onclick=async()=>{let b=$('refresh');b.disabled=true;await refresh(true);b.disabled=false};
+$('scan').onclick=async()=>{$('scan').disabled=true;try{await api('scan',{});toast('已开始扫描媒体库')}catch(e){toast(e.message)}finally{if(active)refresh(true)}};
+$('query').oninput=()=>{clearTimeout(debounce);page=1;debounce=setTimeout(()=>videos().catch(e=>toast(e.message)),220)};
+$('prev').onclick=()=>{if(page>1){page--;videos().catch(e=>toast(e.message))}};
+$('next').onclick=()=>{page++;videos().catch(e=>toast(e.message))};
+$('reset').onclick=()=>fill();
+$('config').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;try{await api('settings',{Minutes:Number($('minutes').value),Automatic:$('automatic').checked,Original:$('mode').value==='original'});toast(preview?'已在演示中应用':'设置已保存');await refresh(true)}catch(e){toast(e.message)}finally{$('save').disabled=false}};
+$('check').onclick=async()=>{const b=$('check');b.disabled=true;b.textContent='检测中…';try{await api('check',{});toast(preview?'演示连接正常':'已成功读取夸克网盘目录')}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='检测夸克连接'}};
+$('rows').onclick=async e=>{
+ const b=e.target.closest('[data-act]');if(!b)return;
+ if(preview){e.preventDefault();toast('演示视频不包含真实播放地址');return}
+ const action=b.dataset.act;if(action==='play')return;
+ const item=items[+b.dataset.id],link=statusData.Base+'/v/'+item.Token;
+ if(action==='copy'){
+  try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(link)}catch{
+   let a=document.createElement('textarea');a.value=link;a.style.position='fixed';a.style.left='-9999px';document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();if(!ok){prompt('请手动复制此私密链接',link);return}}
+  toast('播放链接已复制，请勿公开分享');return
+ }
+ const a=document.createElement('a');a.download=item.Path.split('/').pop();a.href=URL.createObjectURL(new Blob([link+'\n'],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+};
+refresh(true);
+</script></body></html>

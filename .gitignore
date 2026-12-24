@@ -2,6 +2,7 @@ secrets/
 .env
 mount/
 strm/
+state/
 images/
 *.tar
 *.tar.gz

@@ -27,6 +27,7 @@ var malformed = errors.New("夸克返回格式异常，可能需要更新应用"
 var network = errors.New("无法连接夸克服务，请检查网络、DNS 和系统时间")
 
 type Config struct {
+	AdminKey     string
 	Video        VideoConfig
 	Root, Cookie string
 	UID, GID     uint32

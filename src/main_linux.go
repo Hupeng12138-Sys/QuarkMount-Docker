@@ -111,6 +111,11 @@ func supervise(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	admin, err := os.ReadFile("/secrets/admin.key")
+	if err != nil || len(admin) != 48 {
+		return errors.New("管理密钥无效，请运行 manage.sh up 初始化")
+	}
+	c.AdminKey = string(admin)
 	key, err := os.ReadFile("/secrets/strm.key")
 	if err != nil {
 		return errors.New("请用 manage.sh up 初始化播放密钥")
