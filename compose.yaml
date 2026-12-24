@@ -1,6 +1,8 @@
 services:
   quarkmount:
-    image: quarkmount-local:0.2.0
+    image: quarkmount-local:0.3.0
+    ports:
+      - "${STRM_HOST:?请输入 NAS 局域网 IP}:${STRM_PORT:-9868}:9868/tcp"
     pull_policy: never
     restart: "on-failure:3"
     stop_grace_period: 15s
@@ -17,7 +19,22 @@ services:
       OWNER_UID: "${OWNER_UID:?请先配置飞牛用户 UID}"
       QUARK_ROOT: "${QUARK_ROOT:-0}"
       ACCESS: "${ACCESS:-owner}"
+      VIDEO_MODE: "${VIDEO_MODE:-strm}"
+      STRM_HOST: "${STRM_HOST:?请输入 NAS 局域网 IP}"
+      STRM_PORT: "${STRM_PORT:-9868}"
+      STRM_INTERVAL: "${STRM_INTERVAL:-60}"
     volumes:
+      - type: bind
+        source: ./strm
+        target: /library
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./secrets/strm.key
+        target: /secrets/strm.key
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./mount
         target: /export

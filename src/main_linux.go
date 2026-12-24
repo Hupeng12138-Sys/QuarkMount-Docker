@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -50,6 +51,15 @@ func health() error {
 	}
 	if st.Type != unix.FUSE_SUPER_MAGIC || st.Flags&unix.ST_RDONLY == 0 {
 		return errors.New("未检测到只读 FUSE 文件系统")
+	}
+	client := http.Client{Timeout: 2 * time.Second}
+	res, e := client.Head("http://127.0.0.1:9868/health")
+	if e != nil {
+		return errors.New("播放服务不可用")
+	}
+	res.Body.Close()
+	if res.StatusCode != 204 {
+		return errors.New("播放服务状态异常")
 	}
 	return nil
 }
@@ -101,6 +111,14 @@ func supervise(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	key, err := os.ReadFile("/secrets/strm.key")
+	if err != nil {
+		return errors.New("请用 manage.sh up 初始化播放密钥")
+	}
+	c.Video, err = videoConfig(os.Getenv("STRM_HOST"), os.Getenv("STRM_PORT"), os.Getenv("STRM_INTERVAL"), os.Getenv("VIDEO_MODE"), key)
+	if err != nil {
+		return err
+	}
 	file, err := attach(&c)
 	if err != nil {
 		return err
@@ -118,7 +136,8 @@ func supervise(ctx context.Context) error {
 	cmd := exec.Command("/quarkmount", "worker")
 	cmd.Env = []string{"LANG=C.UTF-8"}
 	cmd.Stdin = bytes.NewReader(data)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: 65532, Gid: 65532}}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: c.UID, Gid: 65532}}
+	cmd.Stderr = os.Stderr
 	cmd.ExtraFiles = []*os.File{file}
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -167,12 +186,19 @@ func supervise(ctx context.Context) error {
 		return err
 	}
 	fmt.Println("夸克目录验证通过，已只读挂载到 /export/Quark。请在宿主机核对 mount/Quark。")
-	select {
-	case <-ctx.Done():
-		fmt.Println("正在断开挂载")
-		return nil
-	case <-stopped:
-		return errors.New("FUSE 工作进程已退出")
+	triggers := make(chan os.Signal, 1)
+	signal.Notify(triggers, syscall.SIGUSR1)
+	defer signal.Stop(triggers)
+	for {
+		select {
+		case <-triggers:
+			_ = cmd.Process.Signal(syscall.SIGUSR1)
+		case <-ctx.Done():
+			fmt.Println("正在断开挂载")
+			return nil
+		case <-stopped:
+			return errors.New("FUSE 工作进程已退出")
+		}
 	}
 }
 func run() error {

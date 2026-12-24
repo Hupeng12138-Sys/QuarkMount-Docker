@@ -27,6 +27,7 @@ var malformed = errors.New("夸克返回格式异常，可能需要更新应用"
 var network = errors.New("无法连接夸克服务，请检查网络、DNS 和系统时间")
 
 type Config struct {
+	Video        VideoConfig
 	Root, Cookie string
 	UID, GID     uint32
 	Shared       bool
@@ -51,13 +52,16 @@ func (c *Config) validate() error {
 }
 
 type Entry struct {
-	ID      string `json:"fid"`
-	Name    string `json:"file_name"`
-	File    bool   `json:"file"`
-	Size    int64  `json:"size"`
-	Updated int64  `json:"updated_at"`
+	Category int    `json:"category"`
+	Inline   string `json:"-"`
+	ID       string `json:"fid"`
+	Name     string `json:"file_name"`
+	File     bool   `json:"file"`
+	Size     int64  `json:"size"`
+	Updated  int64  `json:"updated_at"`
 }
 type Drive struct {
+	video  *Library
 	client *http.Client
 	lock   sync.RWMutex
 	cookie string
@@ -203,6 +207,9 @@ func (d *Drive) list(ctx context.Context, id string, probe bool) ([]Entry, error
 			entries = append(entries, f)
 		}
 		if probe || len(obj.List) == 0 || (total != nil && len(entries) >= *total) || (total == nil && len(obj.List) < 100) {
+			if !probe && total != nil && len(entries) < *total {
+				return nil, malformed
+			}
 			break
 		}
 		if old == len(entries) || page == 10000 {
@@ -263,6 +270,9 @@ func (r *Reader) read(ctx context.Context, dst []byte, off int64) (int, error) {
 	}
 	if off >= r.f.Size || len(dst) == 0 {
 		return 0, nil
+	}
+	if r.f.Inline != "" {
+		return copy(dst, r.f.Inline[off:]), nil
 	}
 	size := min(int64(len(dst)), r.f.Size-off)
 	if off >= r.start && off+size <= r.start+int64(len(r.buf)) {

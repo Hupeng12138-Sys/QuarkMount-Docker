@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"os"
+	"os/signal"
 	"sync"
 	"syscall"
 	"time"
@@ -64,6 +66,9 @@ func (n *Node) listing(ctx context.Context) ([]Entry, map[string]int, syscall.Er
 		if err != nil {
 			return nil, nil, syscall.EIO
 		}
+		if v := n.d.video; v != nil && !v.conf.Original {
+			entries = v.project(entries)
+		}
 		idx := make(map[string]int, len(entries))
 		for i, e := range entries {
 			idx[e.Name] = i
@@ -120,6 +125,19 @@ func (r *Reader) Read(ctx context.Context, dst []byte, off int64) (fuse.ReadResu
 }
 func serve(c Config) error {
 	d := newDrive(c.Cookie)
+	d.video = newLibrary(d, c)
+	trigger := make(chan struct{}, 1)
+	signals := make(chan os.Signal, 1)
+	signal.Notify(signals, syscall.SIGUSR1)
+	defer signal.Stop(signals)
+	go func() {
+		for range signals {
+			select {
+			case trigger <- struct{}{}:
+			default:
+			}
+		}
+	}()
 	root := &Node{item: Entry{ID: c.Root}, d: d, owner: fuse.Owner{Uid: c.UID, Gid: c.GID}, shared: c.Shared}
 	ttl := 5 * time.Second
 	srv, err := fs.Mount("/dev/fd/3", root, &fs.Options{MountOptions: fuse.MountOptions{MaxWrite: 128 << 10, DisableXAttrs: true}, AttrTimeout: &ttl, EntryTimeout: &ttl})
@@ -129,6 +147,11 @@ func serve(c Config) error {
 	if _, err = d.list(context.Background(), c.Root, true); err != nil {
 		return err
 	}
+	stop, err := d.video.start(":9868", "/library", trigger)
+	if err != nil {
+		return err
+	}
+	defer stop()
 	ready()
 	srv.Wait()
 	return nil

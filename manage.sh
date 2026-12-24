@@ -8,11 +8,11 @@ dest="$p/Quark"
 die(){ printf '错误：%s\n' "$*" >&2; exit 1; }
 action=${1:-help}
 case "$action" in
-  up|cookie|prepare|status|logs|down|release) ;;
-  *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release}"; exit 0;;
+  up|cookie|prepare|status|logs|down|release|scan) ;;
+  *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan}"; exit 0;;
 esac
 [[ $EUID -eq 0 ]] || die "请使用 sudo bash manage.sh $action"
-for name in mount mount/Quark secrets secrets/cookie.txt .env; do
+for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key strm .env; do
   [[ ! -L "$name" ]] || die "$name 不允许是符号链接"
 done
 case "$(uname -m)" in
@@ -73,6 +73,7 @@ fi
 if [[ $action == prepare ]]; then prepare; echo "专用目录已就绪"; exit 0; fi
 docker compose version >/dev/null || die "需要 Docker Compose v2 或更高版本"
 dc(){ docker compose --project-name quarkmount --env-file .env -f compose.yaml "$@"; }
+unset OWNER_UID ACCESS QUARK_ROOT STRM_HOST STRM_PORT VIDEO_MODE STRM_INTERVAL
 if [[ $action == up ]]; then
   if [[ ! -f .env ]]; then
     owner=${SUDO_UID:-0}
@@ -82,10 +83,28 @@ if [[ $action == up ]]; then
     printf 'OWNER_UID=%s\nQUARK_ROOT=0\nACCESS=owner\n' "$owner" > .env
     echo "默认只读挂载整个网盘，所有者 UID 为 $owner。可在 .env 中修改。"
   fi
+  if ! grep -q '^STRM_HOST=' .env; then
+    read -rp "请输入飞牛局域网 IPv4 地址（例如 192.168.1.100）：" host
+    [[ "$host" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]] || die "请填写私有网络的数字 IPv4 地址"
+    printf '\nSTRM_HOST=%s\n' "$host" >> .env
+  fi
+  owner=$(sed -n 's/^OWNER_UID=//p' .env)
+  [[ "$owner" =~ ^[1-9][0-9]*$ ]] || die "请在 .env 中填写 OWNER_UID=数字"
   [[ -s secrets/cookie.txt ]] || write_cookie
   [[ -f secrets/cookie.txt ]] || die "secrets/cookie.txt 必须是普通文件"
   chmod 700 secrets
   chmod 600 secrets/cookie.txt
+  if [[ ! -e secrets/strm.key ]]; then
+    head -c 32 /dev/urandom >secrets/strm.key
+  fi
+  [[ -f secrets/strm.key && $(wc -c <secrets/strm.key) -eq 32 ]] || die "播放密钥长度不正确"
+  chmod 600 secrets/strm.key
+  if [[ ! -d strm ]]; then
+    mkdir -m 0700 strm
+    chown "$owner" strm
+  fi
+  [[ "$(stat -c %u strm)" == "$owner" ]] || die "请核对 strm 目录所有者和 OWNER_UID，不要复用其他媒体库"
+  if grep -qx 'ACCESS=shared' .env; then chmod 0755 strm; else chmod 0700 strm; fi
   dc config -q
   prepare
   image="images/quarkmount-$arch.tar"
@@ -96,6 +115,7 @@ if [[ $action == up ]]; then
   for ((i=0; i<42; i++)); do
     if ours && dc exec -T quarkmount /quarkmount health >/dev/null 2>&1; then
       printf '已验证宿主机挂载：%s\n' "$dest"
+      printf '本地 STRM 媒体目录：%s/strm （后台扫描中，可通过 logs 查看进度）\n' "$base"
       exit 0
     fi
     sleep 1
@@ -105,6 +125,7 @@ if [[ $action == up ]]; then
 fi
 [[ -f .env ]] || die "请先运行 up"
 case "$action" in
+  scan) dc kill -s SIGUSR1 quarkmount; echo "已请求扫描，请用 logs 查看结果。";;
   status)
     dc ps -a
     ours || die "宿主机上未发现挂载"

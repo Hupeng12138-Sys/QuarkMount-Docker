@@ -4,3 +4,10 @@ OWNER_UID=1000
 QUARK_ROOT=0
 # owner 仅所有者和管理员，shared 允许能进入路径的其他用户读取
 ACCESS=owner
+# 请改成播放设备可直接访问的飞牛局域网 IPv4 地址
+STRM_HOST=192.168.1.100
+STRM_PORT=9868
+# 自动扫描间隔（分钟）
+STRM_INTERVAL=60
+# strm 在挂载目录用 .strm 替代视频，original 保留原视频。两者都生成本地 strm/ 目录。
+VIDEO_MODE=strm
