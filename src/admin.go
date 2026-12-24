@@ -41,6 +41,8 @@ type scanRecord struct {
 	Error                   string
 }
 type panel struct {
+	qr                   qrLogin
+	restart              func()
 	mu                   sync.RWMutex
 	l                    *Library
 	key, folder          string
@@ -201,7 +203,10 @@ func (p *panel) status() any {
 	mounted, e := p.mounted()
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return map[string]any{"Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs}
+	p.l.drive.lock.RLock()
+	connected := p.l.drive.cookie != "" && p.l.drive.cookie != "unconfigured=1"
+	p.l.drive.lock.RUnlock()
+	return map[string]any{"Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs}
 }
 func (p *panel) page(q string, page, size int) any {
 	p.mu.RLock()
@@ -278,6 +283,7 @@ func (p *panel) login(w http.ResponseWriter, r *http.Request) {
 }
 func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Path == "/" && r.Method == "GET" {
 		nonce := randomHex()
 		w.Header().Set("Content-Security-Policy", fmt.Sprintf("default-src 'none'; script-src 'nonce-%s'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", nonce))
@@ -308,6 +314,10 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch op {
+	case "POST account/qr", "POST account/poll", "POST account/cancel":
+		p.account(w, r, op, cookie.Value)
+	case "POST runtime":
+		p.runtime(w, r)
 	case "POST logout":
 		p.mu.Lock()
 		delete(p.sessions, cookie.Value)
@@ -321,6 +331,25 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		page, _ := strconv.Atoi(args.Get("page"))
 		size, _ := strconv.Atoi(args.Get("size"))
 		sendJSON(w, 200, p.page(args.Get("q"), page, size))
+	case "GET folders":
+		id := r.URL.Query().Get("id")
+		if !validID.MatchString(id) {
+			http.Error(w, "目录 ID 无效", 400)
+			return
+		}
+		entries, e := p.l.drive.list(r.Context(), id, false)
+		if e != nil {
+			http.Error(w, friendly(e), 502)
+			return
+		}
+		type folder struct{ ID, Name string }
+		out := []folder{}
+		for _, v := range entries {
+			if !v.File {
+				out = append(out, folder{v.ID, v.Name})
+			}
+		}
+		sendJSON(w, 200, out)
 	case "POST settings":
 		var prefs preferences
 		if !readJSON(w, r, &prefs) || !prefs.valid() {

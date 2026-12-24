@@ -20,6 +20,8 @@ import (
 
 func ready() { fmt.Println("READY"); os.Stdout.Close() }
 
+var errReload = errors.New("网页请求重新加载")
+
 func mounted() (bool, error) {
 	b, e := os.ReadFile("/proc/self/mountinfo")
 	if e != nil {
@@ -107,6 +109,14 @@ func supervise(ctx context.Context) error {
 	if err != nil {
 		return errors.New("无法读取 secrets/cookie.txt")
 	}
+	if saved, e := os.ReadFile("/state/account.cookie"); e == nil {
+		raw = saved
+	} else if !errors.Is(e, os.ErrNotExist) {
+		return errors.New("无法读取网页登录凭据")
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		raw = []byte("unconfigured=1")
+	}
 	c, err := configFrom(string(raw), os.Getenv("QUARK_ROOT"), os.Getenv("OWNER_UID"), os.Getenv("ACCESS"))
 	if err != nil {
 		return err
@@ -122,6 +132,9 @@ func supervise(ctx context.Context) error {
 	}
 	c.Video, err = videoConfig(os.Getenv("STRM_HOST"), os.Getenv("STRM_PORT"), os.Getenv("STRM_INTERVAL"), os.Getenv("VIDEO_MODE"), key)
 	if err != nil {
+		return err
+	}
+	if err = applyRuntime(&c, "/state"); err != nil {
 		return err
 	}
 	file, err := attach(&c)
@@ -190,12 +203,21 @@ func supervise(ctx context.Context) error {
 	if err = health(); err != nil {
 		return err
 	}
-	fmt.Println("夸克目录验证通过，已只读挂载到 /export/Quark。请在宿主机核对 mount/Quark。")
+	fmt.Println("Web 管理中心已启动，只读挂载已就绪。请在网页完成夸克扫码登录和配置。")
 	triggers := make(chan os.Signal, 1)
 	signal.Notify(triggers, syscall.SIGUSR1)
 	defer signal.Stop(triggers)
+	reload := time.NewTicker(time.Second)
+	defer reload.Stop()
 	for {
 		select {
+		case <-reload.C:
+			if _, e := os.Stat("/state/reload.request"); e == nil {
+				if e = os.Remove("/state/reload.request"); e != nil {
+					return errors.New("无法应用网页配置")
+				}
+				return errReload
+			}
 		case <-triggers:
 			_ = cmd.Process.Signal(syscall.SIGUSR1)
 		case <-ctx.Done():
@@ -226,7 +248,12 @@ func run() error {
 	case "serve":
 		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer stop()
-		return supervise(ctx)
+		for ctx.Err() == nil {
+			if e := supervise(ctx); !errors.Is(e, errReload) {
+				return e
+			}
+		}
+		return nil
 	}
 	return errors.New("未知操作")
 }

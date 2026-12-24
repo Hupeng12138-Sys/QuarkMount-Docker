@@ -69,7 +69,7 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 <aside class="side">
 <div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云盘桥</strong><small>QUARKMOUNT</small></div></div>
 <nav class="nav" id="nav" aria-label="功能导航"></nav>
-<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.4.0</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
+<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.5.0</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
 </aside>
 <main><div class="wrap">
 <header class="top between"><div class="row"><h1 id="title">概览</h1><span id="demo" hidden>演示数据</span></div><div class="actions"><button id="refresh" aria-label="刷新状态" class="btn secondary" title="刷新状态"></button><button id="scan" class="btn primary">立即扫描</button></div></header>
@@ -87,7 +87,8 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 <div id="pager" class="between pager" hidden><small id="total"></small><div class="row"><button id="prev" class="icon" aria-label="上一页" data-i="left"></button><span id="page" class="mono"></span><button id="next" class="icon" aria-label="下一页" data-i="right"></button></div></div>
 </section>
 <section id="history" hidden><div class="card"><div class="cardhead between"><h2>扫描历史</h2><small>本次运行 · 最近 50 条</small></div><table class="hist"><thead><tr><th>开始时间</th><th>视频数</th><th>更新数</th><th>耗时</th><th>运行状态</th></tr></thead><tbody id="runs"></tbody></table></div></section>
-<section id="settings" class="settings" hidden>
+<section id="settings" class="settings" hidden><div class="card block" style="grid-column:1/-1"><h2>夸克账号</h2><p class="muted" id="accountState">未登录</p><div class="tools"><button id="qrStart" type="button" class="btn primary">夸克扫码登录</button><button id="qrCancel" type="button" class="btn" hidden>取消登录</button></div><div id="qrBox" hidden style="margin-top:20px;text-align:center"><img id="qrImage" width="256" height="256" alt="请使用夸克 App 扫描登录二维码" style="max-width:100%;height:auto;background:white"><p id="qrState" role="status">请使用夸克 App 扫码并在手机上确认</p></div><p class="muted" style="margin-top:16px">登录后自动保存并重新加载服务。凭据仅保存在本机，不在网页显示。</p></div>
+ <form id="runtimeForm" class="card block"><h2>网盘与播放配置</h2><div class="field"><label for="rootId">网盘目录 ID</label><input id="rootId" required pattern="[a-zA-Z0-9_-]{1,128}" placeholder="全部文件填 0"><p class="muted">填写夸克网页版文件夹网址中的目录 ID，根目录填 0。</p><button type="button" class="btn" id="browseRoot" style="margin-top:10px">浏览网盘文件夹</button><div id="folderList" style="max-height:260px;overflow:auto;margin-top:12px"></div></div><div class="field"><label for="baseUrl">STRM 播放地址</label><input id="baseUrl" type="url" required placeholder="http://192.168.1.88:9868"><p class="muted">填写播放器可访问的 NAS 地址及已映射端口。修改后将重新生成 STRM。</p></div><div class="tools"><button class="btn primary" id="runtimeSave">保存并重新加载</button></div><p class="muted" style="margin-top:16px">保存后服务会短暂重启，需要重新登录管理中心。Docker 端口映射、宿主机目录和用户权限在部署配置中设置。</p></form>
 <form id="config" class="card block"><h2><span data-i="sliders"></span>扫描与挂载</h2><p class="muted">保存后自动应用，下次启动时保留。</p>
 <div class="field"><div class="between"><div><b>定时扫描</b><span class="muted">启动时始终扫描一次</span></div><input type="checkbox" id="automatic" class="switch" aria-label="定时扫描"></div></div>
 <div class="field"><div class="between"><label for="minutes" style="margin:0">扫描间隔</label><div class="row"><input type="number" style="width:112px" id="minutes" min="5" max="10080" step="1" required><small>分钟</small></div></div><p class="muted">从上次完成时算起，可设为 5 至 10080 分钟。</p></div>
@@ -95,7 +96,7 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 <div class="tools"><button type="submit" class="btn primary" id="save">保存设置</button><button class="btn" type="button" id="reset">撤销修改</button></div>
 </form>
 <div class="card block"><h2><span data-i="server"></span>连接信息</h2><div id="connection"></div><div class="tools"><button id="check" class="btn" type="button">检测夸克连接</button></div>
-<div class="tip">Cookie 仅保存在飞牛。需要更新时，在项目目录执行<code>sudo bash manage.sh cookie<br>sudo bash manage.sh up</code></div></div>
+<div class="tip">夸克授权失效后，点击上方「夸克扫码登录」重新授权。请勿分享管理密钥或 STRM 私密链接。</div></div>
 </section>
 </div></main></div>
 <div id="toast" class="toast" role="status" hidden></div>
@@ -136,9 +137,10 @@ const tabs=[['概览','home'],['视频库','film'],['扫描记录','history'],['
 $('nav').innerHTML=tabs.map(([title,n],i)=>'<button data-tab="'+i+'">'+ic(n)+title+'</button>').join('');
 $('refresh').innerHTML=ic('refresh')+'<span>刷新</span>';$('showall').innerHTML='查看全部'+ic('right');
 $('demo').hidden=!preview;
+let qrTimer=null,qrEpoch=0;
 let statusData=null,tab=0,page=1,items=[],timer,debounce,toastTimer,serial=0,mediaReq=0,active=false;
 function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3200)}
-function lock(){clearTimeout(timer);active=false;serial++;mediaReq++;$('login').hidden=false;$('app').hidden=true;$('key').value='';$('err').hidden=true;$('rows').replaceChildren();$('query').value='';items=[];statusData=null;tab=0;page=1}
+function lock(){stopQR();clearTimeout(timer);active=false;serial++;mediaReq++;$('login').hidden=false;$('app').hidden=true;$('key').value='';$('err').hidden=true;$('rows').replaceChildren();$('query').value='';items=[];statusData=null;tab=0;page=1}
 async function api(route,body){
  if(preview)return demoRequest(route,body);
  let r=await fetch('/api/admin/'+route,{method:body?'POST':'GET',headers:{'X-QuarkMount':'1','Content-Type':'application/json'},body:body?JSON.stringify(body):undefined,cache:'no-store'});
@@ -152,10 +154,12 @@ const tag=(s,cls='')=>'<span class="pill '+cls+'">'+esc(s)+'</span>';
 function metric(i,c,label,value,unit=''){return '<div class="metric card"><div class="square '+c+'">'+ic(i)+'</div><div><div class="muted">'+label+'</div><strong>'+value+(unit?'<small>'+unit+'</small>':'')+'</strong></div></div>'}
 function render(){
  const s=statusData,last=s.Runs?.[0],ps=s.Prefs;let notice='';
+ $('accountState').textContent=s.Account?'已保存登录凭据，可检测连接或重新扫码':'尚未登录夸克，请在系统设置中扫码登录';
  $('mounted').outerHTML=tag(s.Mounted?'已挂载':'挂载异常',s.Mounted?'':'bad').replace('<span ','<span id="mounted" ');
  $('modeText').textContent=ps.Original?'原文件模式':'STRM 模式';
  $('scan').disabled=s.Running;$('scan').innerHTML=ic(s.Running?'refresh':'scan',s.Running?'spin':'')+(s.Running?'扫描中':'立即扫描');
- if(!s.Mounted)notice='未检测到只读挂载，请检查容器和目录传播设置。';
+ if(!s.Account)notice='尚未登录夸克，请前往系统设置完成扫码登录。';
+ else if(!s.Mounted)notice='未检测到只读挂载，请检查容器和目录传播设置。';
  else if(s.Running)notice='正在扫描 '+fmt(s.Dirs)+' 个目录，已发现 '+fmt(s.Found)+' 个视频。';
  else if(last?.Error)notice=last.Error;
  else if(last?.Skipped)notice='已跳过 '+last.Skipped+' 个同名或手动修改的文件。';
@@ -166,7 +170,7 @@ function render(){
  $('runs').innerHTML=(s.Runs||[]).map(v=>'<tr><td>'+date(v.Started,true)+'</td><td>'+v.Count+'</td><td>'+v.Changed+'</td><td>'+Math.max(.1,(v.Finished-v.Started)/1000).toFixed(1)+' 秒</td><td>'+tag(v.Error?'失败':'已完成',v.Error?'bad':'')+(v.Error?'<small>'+esc(v.Error)+'</small>':v.Skipped?'<small>跳过 '+v.Skipped+' 个文件</small>':'')+'</td></tr>').join('')||'<tr><td class="empty" colspan="5">暂无已完成的扫描</td></tr>';
  $('connection').innerHTML=[['网盘目录',s.Root==='0'?'全部文件':s.Root],['访问范围',s.Shared?'共享只读':'仅所有者和管理员'],['播放地址',s.Base],['本地媒体库','strm/'],['下次扫描',s.Running?'完成后计算':date(s.Next,true)]].map(([a,b])=>'<div class="kv"><span>'+a+'</span><b>'+esc(b)+'</b></div>').join('');
 }
-function fill(){let p=statusData.Prefs;$('automatic').checked=p.Automatic;$('minutes').value=p.Minutes;$('mode').value=p.Original?'original':'strm'}
+function fill(){$('rootId').value=statusData.Root;$('baseUrl').value=statusData.Base;let p=statusData.Prefs;$('automatic').checked=p.Automatic;$('minutes').value=p.Minutes;$('mode').value=p.Original?'original':'strm'}
 async function videos(){
  if(tab>1)return;
  const id=++mediaReq,n=tab===0?5:15,q=tab?$('query').value:'';
@@ -181,7 +185,7 @@ async function videos(){
  $('rows').innerHTML=view||'<tr><td colspan="4" class="empty">'+ic('folder')+(q?'没有找到匹配的视频':statusData.Running?'正在整理媒体库…':'暂无视频，请检查目录或重新扫描')+'</td></tr>'
 }
 function navigate(t){
- tab=t;page=1;mediaReq++;clearTimeout(debounce);
+ if(t!==3)cancelQR();tab=t;page=1;mediaReq++;clearTimeout(debounce);
  $('title').textContent=tabs[t][0];document.title=tabs[t][0]+' · 云盘桥';
  $('nav').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('on',i===t);if(i===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  $('overview').hidden=t!==0;$('files').hidden=t>1;$('history').hidden=t!==2;$('settings').hidden=t!==3;
@@ -224,5 +228,14 @@ $('rows').onclick=async e=>{
  }
  const a=document.createElement('a');a.download=item.Path.split('/').pop();a.href=URL.createObjectURL(new Blob([link+'\n'],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 };
-refresh(true);
-</script></body></html>
+function stopQR(){qrEpoch++;clearTimeout(qrTimer);$('qrBox').hidden=true;$('qrCancel').hidden=true;$('qrImage').removeAttribute('src')}
+ function cancelQR(){stopQR();if(active&&!preview)api('account/cancel',{}).catch(()=>{})}
+ $('qrCancel').onclick=cancelQR;
+ $('qrStart').onclick=async()=>{stopQR();const epoch=qrEpoch;const b=$('qrStart');b.disabled=true;try{if(preview){toast('预览无法进行真实扫码，请在 NAS 上打开管理中心');return}const r=await api('account/qr',{});if(epoch!==qrEpoch)return;$('qrImage').src=r.Image;$('qrBox').hidden=false;$('qrCancel').hidden=false;$('qrState').textContent='请使用夸克 App 扫码并在手机上确认';pollQR(epoch,r.Expires)}catch(e){toast(e.message)}finally{b.disabled=false}};
+ function pollQR(epoch,end){qrTimer=setTimeout(async()=>{if(epoch!==qrEpoch||!active)return;if(Date.now()>end){$('qrState').textContent='二维码已过期，请重新获取';return}try{const r=await api('account/poll',{});if(epoch!==qrEpoch)return;if(r.State==='success'){stopQR();toast('登录成功，服务正在重新加载，请稍后重新登录管理中心');setTimeout(()=>lock(),1200);return}if(r.State==='expired'){$('qrState').textContent='二维码已过期或已取消，请重新获取';return}pollQR(epoch,end)}catch(e){if(epoch===qrEpoch){$('qrState').textContent=e.message+'，正在重试';pollQR(epoch,end)}}},2200)}
+ $('runtimeForm').onsubmit=async e=>{e.preventDefault();$('runtimeSave').disabled=true;try{if(preview){toast('演示配置已应用');return}await api('runtime',{Root:$('rootId').value.trim(),Base:$('baseUrl').value.trim()});toast('配置已保存，正在重新加载，请稍后重新登录');setTimeout(()=>lock(),1200)}catch(e){toast(e.message)}finally{$('runtimeSave').disabled=false}};
+ let folderStack=[];
+ async function folders(id){const r=await api('folders?id='+encodeURIComponent(id));const out=$('folderList');out.replaceChildren();if(folderStack.length){const up=document.createElement('button');up.type='button';up.className='btn';up.textContent='返回上级';up.onclick=()=>folders(folderStack.pop()).catch(e=>toast(e.message));out.append(up)}for(const v of r){const b=document.createElement('button');b.type='button';b.className='btn';b.style.cssText='display:block;width:100%;margin-top:6px;text-align:left';b.textContent='📁 '+v.Name;b.onclick=()=>{folderStack.push(id);$('rootId').value=v.ID;folders(v.ID).catch(e=>toast(e.message))};out.append(b)}if(!r.length){const text=document.createElement('p');text.textContent='当前目录没有子文件夹，可保存此目录';out.append(text)}}
+ $('browseRoot').onclick=()=>{if(preview){toast('网盘浏览需要登录真实账号');return}folderStack=[];folders($('rootId').value.trim()||'0').catch(e=>toast(e.message))};
+ refresh(true);
+ </script></body></html>

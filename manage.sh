@@ -97,7 +97,8 @@ if [[ $action == up ]]; then
   fi
   owner=$(sed -n 's/^OWNER_UID=//p' .env)
   [[ "$owner" =~ ^[1-9][0-9]*$ ]] || die "请在 .env 中填写 OWNER_UID=数字"
-  [[ -s secrets/cookie.txt ]] || write_cookie
+  mkdir -p secrets
+  [[ -e secrets/cookie.txt ]] || touch secrets/cookie.txt
   [[ -f secrets/cookie.txt ]] || die "secrets/cookie.txt 必须是普通文件"
   chmod 700 secrets
   chmod 600 secrets/cookie.txt

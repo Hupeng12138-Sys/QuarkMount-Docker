@@ -6,3 +6,6 @@ state/
 images/
 *.tar
 *.tar.gz
+
+*.cookie
+reload.request

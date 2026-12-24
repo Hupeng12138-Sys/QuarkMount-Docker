@@ -131,6 +131,7 @@ func serve(c Config) error {
 		return err
 	}
 	d.video.panel = panel
+	panel.restart = func() { _ = panel.writeState("reload.request", []byte("reload")) }
 	trigger := make(chan struct{}, 1)
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGUSR1)

@@ -1,6 +1,18 @@
-# 云盘桥 Docker 版 0.4.0
+# 云盘桥 Docker 版 0.5.0
 
 将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一次运行一个挂载实例。无需安装原生 FPK 或 OpenList。
+
+## 网页扫码登录和配置
+
+0.5.0 支持在未登录夸克时启动管理页。部署后用独立管理密钥进入「系统设置」，点击「夸克扫码登录」，使用夸克 App 扫码并在手机上确认。二维码有效期最长两分钟，失效后可刷新，可随时取消。成功后会先验证网盘访问，再保存凭据并重新加载服务。重新加载后需再次输入管理密钥。
+
+网页可以浏览网盘文件夹并选择挂载根目录、修改 STRM 播放地址、调整定时扫描和视频显示方式。根目录与播放地址保存后服务会自动重新加载，扫描设置立即生效。首次部署仍需用脚本准备 Docker 的宿主机目录、UID、FUSE 和端口映射，这些设置由 Docker 控制。
+
+扫码过程仅访问夸克 HTTPS 服务，二维码由本地程序生成，无第三方二维码服务。Cookie 和 service ticket 不返回浏览器。新凭据以 0600 存入 state/account.cookie，目录权限为 0700。网页登录凭据优先于旧 secrets/cookie.txt，网页运行配置 state/runtime.json 优先于 .env 中的网盘目录和播放地址。请将 state/ 与 secrets/ 一起保存在可信位置并备份，不要上传 GitHub。
+
+播放地址应为已有 Docker 端口映射对应的局域网 HTTP 地址，例如 http://192.168.1.88:9868。修改此处不会修改 Docker 的端口映射。更换账号或目录后应重新扫描媒体库，完成前旧 STRM 可能暂不可用。未登录或授权过期时仍可访问管理页，挂载健康表示本地 FUSE 正常，不代表云端授权有效。
+
+扫码接入参考公开的[夸克登录流程](https://github.com/zhaocongqi/clouddrive-auto-save/blob/main/docs/quark_apis.md)，实际接口可能变化，需以 NAS 上真实扫码结果为准。
 
 ## Web 管理中心
 
@@ -19,7 +31,7 @@ sudo bash manage.sh admin
 
 网页展示最近一次成功扫描并生成的媒体文件。启动后首次扫描完成前列表可能为空。播放按钮在新页面打开播放地址，浏览器能否直接播放取决于编码和流格式。也可将 STRM 导入支持的播放器。网页显示的挂载状态来自容器内部，若飞牛中看不到文件，请再运行 `sudo bash manage.sh status` 检查宿主机。
 
-**设置优先级**　首次使用时读取 .env 中的 STRM_INTERVAL 和 VIDEO_MODE。网页保存后，`state/preferences.json` 中的设置优先，重启仍有效。网盘根目录、UID、读取权限和宿主机 IP、端口仍由 .env 控制。夸克 Cookie 只通过本机脚本更新。若夸克授权过期，管理页会保留排查入口，使用「系统设置 → 检测夸克连接」检查网盘是否可用。
+**设置优先级**　首次使用时读取 .env 中的 STRM_INTERVAL 和 VIDEO_MODE。网页保存后，`state/preferences.json` 中的设置优先，重启仍有效。网盘根目录和 STRM 播放地址由网页设置保存，UID、读取权限和宿主机端口映射仍由部署配置控制。夸克授权可在网页扫码更新。若夸克授权过期，管理页会保留排查入口，使用「系统设置 → 检测夸克连接」检查网盘是否可用。
 
 **管理密钥**　密钥存放在 `secrets/admin.key`，不同于夸克 Cookie 和播放密钥。登录会话有效 12 小时，退出登录或重启服务后失效。服务使用局域网 HTTP，请仅在可信内网使用，不要映射到公网。不要共享 secrets、state 或整个项目目录。若需更换管理密钥，先停服务，将旧的 admin.key 移至安全位置后再启动，会自动生成新密钥。切勿移动 strm.key，除非需要更换所有播放链接。
 
@@ -30,7 +42,7 @@ sudo bash manage.sh admin
 
 播放时，播放器先读取 .strm 里的固定局域网网址。云盘桥向夸克请求当前可用的转码地址，选择可用的较高清晰度版本，以 HTTP 302 返回给播放器，由跟随跳转的一端直接向云端取流。云盘桥只处理播放地址，不中转视频。如果媒体服务器开启转码或代理，实际取流端可能是媒体服务器。夸克转码画质、字幕、音轨和原文件可能不同，不保证原画或 4K。没有可用直链时返回 502，不回退至 NAS 中转。参考 [OpenList 的夸克转码说明](https://openlistteam.github.io/docs/zh/guide/drivers/quark.html) 和 [Kodi STRM 格式说明](https://kodi.wiki/view/Internet_video_and_audio_streams)。
 
-## 从 0.2.0 或 0.3.0 升级
+## 从 0.2.0 至 0.4.0 升级
 
 先在旧项目目录执行 `sudo bash manage.sh down`。确认服务已停止，再用新版项目文件覆盖同一目录下的旧版文件，包括隐藏的 .dockerignore。保留原有的 `.env`、`secrets/`、`mount/`、`strm/` 和 `state/` 目录。执行 `sudo bash manage.sh up`，缺少局域网地址时按提示填写。已有 Cookie 和播放密钥可继续使用。启动后执行 `sudo bash manage.sh admin`，按终端输出的地址打开管理中心。请尽量固定 NAS 地址，避免播放器缓存的 URL 失效。
 
@@ -49,7 +61,7 @@ cd /vol1/1000/QuarkDocker
 sudo bash manage.sh up
 ```
 
-4. 按提示填写飞牛的局域网 IPv4 地址及 Cookie。粘贴 Cookie 时屏幕不会回显，粘贴一次后按回车即可。脚本默认取执行 sudo 的账号 UID，无法判断时会要求输入。用 `id -u 用户名` 查看对应飞牛账号的数字 UID。
+4. 按提示填写飞牛的局域网 IPv4 地址。首次启动无需 Cookie，在网页系统设置中扫码登录。脚本默认取执行 sudo 的账号 UID，无法判断时会要求输入。用 `id -u 用户名` 查看对应飞牛账号的数字 UID。
 5. 等待挂载后执行 `sudo bash manage.sh logs`，看到「STRM 扫描完成」后，在播放器或媒体库中添加 `/vol1/1000/QuarkDocker/strm`。按你的解压位置修改。不要把两个输出目录同时添加到同一媒体库，以免重复入库。
 
 首次扫描及每次重启都会遍历所选目录树，较大的网盘需要时间。扫描期间，尚未重新登记的视频链接可能暂时返回 404。默认每次扫描完成 60 分钟后再次扫描，也可手动触发。只为视频生成文件，不会下载视频。示例中 `剧集/第一季/第01集.mkv` 对应 `strm/剧集/第一季/第01集.strm`。同名视频自动加序号。侧载字幕不会自动嵌入夸克的转码视频。
@@ -58,7 +70,7 @@ sudo bash manage.sh up
 
 脚本自动选择对应的 amd64 或 arm64 镜像，验证 SHA-256 后用 docker load 导入，使用项目名 quarkmount 启动。不会推送到 Docker Hub。重复运行 up 会重建服务，请先停止正在使用该挂载的播放器或复制任务。如果 NAS 重启，请重新执行 up。为了限制账号失效时的重试，默认异常退出最多重启三次，未安装开机任务。
 
-## 在本机获取 Cookie
+## 旧版 Cookie 导入方式（可选）
 
 在可信电脑浏览器进入 [夸克网盘](https://pan.quark.cn/) 并登录自己的账号。打开开发者工具（通常按 F12）→「网络」，刷新后进入目标目录，筛选 `file/sort`。从相应网络请求的「请求头」中复制完整单行 Cookie 值。不要复制响应头 Set-Cookie、分享链接或整条 cURL 命令。
 
@@ -82,7 +94,7 @@ Cookie 相当于登录凭据，实际权限可能超过本应用的只读范围�
 
 ## 日常管理
 
-在解压目录执行。Cookie 更新要先运行 cookie，再运行 up，因为替换后的凭据文件需要重新绑定到容器。
+在解压目录执行。日常夸克重新授权直接在网页扫码。旧版 cookie 命令只更新 secrets/cookie.txt，已有 state/account.cookie 时优先使用网页登录凭据。
 
 ```bash
 sudo bash manage.sh status    # 检查容器和宿主机挂载
@@ -122,6 +134,6 @@ Compose 将专用的 `./mount` 以 rshared 绑定到容器内 `/export`，在其
 
 ## 构建和验证范围
 
-离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.4.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
+离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.5.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
 
-已验证 Docker Compose 配置、脚本语法、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。22 项测试通过，覆盖 Web 管理权限、搜索分页、设置持久化、扫描调度、模拟夸克响应的 302 跳转及本地 STRM 生成。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。
+已验证 Docker Compose 配置、脚本语法、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。25 项测试通过，新增扫码等待、过期、取消、会话隔离、验证失败保留旧凭据及网页运行配置持久化验证。原有测试，覆盖 Web 管理权限、搜索分页、设置持久化、扫描调度、模拟夸克响应的 302 跳转及本地 STRM 生成。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。
