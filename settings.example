@@ -1,0 +1,6 @@
+# 飞牛文件所有者的数字 UID，请按实际情况修改
+OWNER_UID=1000
+# 网盘根目录填 0，也可改为子目录 pdir_fid
+QUARK_ROOT=0
+# owner 仅所有者和管理员，shared 允许能进入路径的其他用户读取
+ACCESS=owner

@@ -1,0 +1,43 @@
+services:
+  quarkmount:
+    image: quarkmount-local:0.2.0
+    pull_policy: never
+    restart: "on-failure:3"
+    stop_grace_period: 15s
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [SYS_ADMIN, SETUID, SETGID, KILL, DAC_OVERRIDE]
+    security_opt:
+      - no-new-privileges:true
+    devices:
+      - /dev/fuse:/dev/fuse:rw
+    tmpfs:
+      - /run:rw,noexec,nosuid,nodev,size=1m,mode=0700
+    environment:
+      OWNER_UID: "${OWNER_UID:?请先配置飞牛用户 UID}"
+      QUARK_ROOT: "${QUARK_ROOT:-0}"
+      ACCESS: "${ACCESS:-owner}"
+    volumes:
+      - type: bind
+        source: ./mount
+        target: /export
+        bind:
+          propagation: rshared
+          create_host_path: false
+      - type: bind
+        source: ./secrets/cookie.txt
+        target: /secrets/cookie.txt
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "/quarkmount", "health"]
+      interval: 20s
+      timeout: 6s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"

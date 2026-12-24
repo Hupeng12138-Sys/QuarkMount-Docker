@@ -1,0 +1,8 @@
+**
+!src/
+!src/*.go
+!src/go.mod
+!src/go.sum
+!licenses/
+!licenses/*.txt
+!Dockerfile

@@ -1,0 +1,6 @@
+secrets/
+.env
+mount/
+images/
+*.tar
+*.tar.gz
