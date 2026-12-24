@@ -27,6 +27,7 @@ var malformed = errors.New("夸克返回格式异常，可能需要更新应用"
 var network = errors.New("无法连接夸克服务，请检查网络、DNS 和系统时间")
 
 type Config struct {
+	Mobile       *mobileAccount
 	AdminKey     string
 	Video        VideoConfig
 	Root, Cookie string
@@ -62,6 +63,7 @@ type Entry struct {
 	Updated  int64  `json:"updated_at"`
 }
 type Drive struct {
+	mobile *mobileAccount
 	video  *Library
 	client *http.Client
 	lock   sync.RWMutex
@@ -73,7 +75,7 @@ func newDrive(cookie string) *Drive {
 	return &Drive{cookie: cookie, slots: make(chan struct{}, 6), client: &http.Client{
 		Timeout: 75 * time.Second,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.User != nil || len(via) == 0 || via[0].URL.Hostname() == "drive.quark.cn" {
+			if len(via) >= 5 || req.URL.Scheme != "https" || req.URL.User != nil || len(via) == 0 || via[0].URL.Hostname() == "drive.quark.cn" || via[0].URL.Hostname() == "drive-m.quark.cn" {
 				return http.ErrUseLastResponse
 			}
 			if !trusted(req.URL) {
@@ -93,8 +95,11 @@ func (d *Drive) request(ctx context.Context, method, addr string, payload []byte
 		return nil, malformed
 	}
 	req.Header.Set("User-Agent", ua)
+	if req.URL.Hostname() == "drive-m.quark.cn" {
+		req.Header.Set("User-Agent", mobileUA)
+	}
 	req.Header.Set("Referer", "https://pan.quark.cn/")
-	if trusted(req.URL) {
+	if trusted(req.URL) && d.mobile == nil {
 		d.lock.RLock()
 		req.Header.Set("Cookie", d.cookie)
 		d.lock.RUnlock()
@@ -154,13 +159,20 @@ type Reply struct {
 func (d *Drive) call(ctx context.Context, action string, q url.Values, b []byte, dst any) (*int, error) {
 	q.Set("pr", "ucpro")
 	q.Set("fr", "pc")
+	endpoint := api
+	if d.mobile != nil {
+		endpoint = mobileAPI
+		for k, v := range d.mobile.Params {
+			q[k] = append([]string(nil), v...)
+		}
+	}
 	method := "GET"
 	if b != nil {
 		method = "POST"
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	r, err := d.request(ctx, method, api+action+"?"+q.Encode(), b, "")
+	r, err := d.request(ctx, method, endpoint+action+"?"+q.Encode(), b, "")
 	if err != nil {
 		return nil, err
 	}

@@ -125,6 +125,7 @@ func (r *Reader) Read(ctx context.Context, dst []byte, off int64) (fuse.ReadResu
 }
 func serve(c Config) error {
 	d := newDrive(c.Cookie)
+	d.mobile = c.Mobile
 	d.video = newLibrary(d, c)
 	panel, err := newPanel(d.video, c, "/state", mounted)
 	if err != nil {

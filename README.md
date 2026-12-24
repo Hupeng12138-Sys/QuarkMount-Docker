@@ -1,10 +1,20 @@
-# 云盘桥 Docker 版 0.5.0
+# 云盘桥 Docker 版 0.6.0
 
 将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一次运行一个挂载实例。无需安装原生 FPK 或 OpenList。
 
+## Android 手机凭据
+
+0.6.0 增加网页导入 Android 夸克凭据。操作方式参考 [SmartStrm 移动端请求 URL 说明](https://smartstrm.github.io/help/resource)。在「系统设置 → Android 手机凭据」填入本人 Android 夸克 App 登录后的完整请求 URL，来源须为 https://drive-m.quark.cn/1/clouddrive/，且包含 kps、sign、vcode。请只在自己的 NAS 管理页输入，不要将真实 URL、Cookie 或手机凭据发到聊天、GitHub 或日志。
+
+程序提取认证和设备参数，以固定的手机端接口验证当前挂载目录，验证通过后保存到权限为 0600 的 state/mobile.json，自动重新加载。所有目录请求、挂载按需读取及 302 视频取链将优先使用 Android 接口，不混入网页 Cookie。原 URL 的 fid、目录、页码、下载目标等不被保留，也不会原样重放 URL。前端不会读取或显示已保存的凭据。
+
+这是已有手机凭据的导入功能。当前没有实现 Android App 的自动登录、凭据签发或自动续期。凭据失效时需在手机 App 重新取得 URL 并在网页更新。网页「停用手机凭据」会删除这份手机配置，重新加载后使用先前保存的网页 Cookie，未保存网页登录时需要重新扫码。网页 Cookie 是否仍能用于取流由夸克服务端决定，不保证成功。
+
+网页扫码登录仍取得网页 Cookie，不能签发 Android 手机凭据。QuarkTV 未接入。手机模式下本应用不打印远端认证错误正文或请求 URL，验证失败不覆盖原有配置。请保留旧版 secrets/、state/ 和媒体索引备份。
+
 ## 网页扫码登录和配置
 
-0.5.0 支持在未登录夸克时启动管理页。部署后用独立管理密钥进入「系统设置」，点击「夸克扫码登录」，使用夸克 App 扫码并在手机上确认。二维码有效期最长两分钟，失效后可刷新，可随时取消。成功后会先验证网盘访问，再保存凭据并重新加载服务。重新加载后需再次输入管理密钥。
+0.6.0 支持在未登录夸克时启动管理页。部署后用独立管理密钥进入「系统设置」，点击「夸克扫码登录」，使用夸克 App 扫码并在手机上确认。二维码有效期最长两分钟，失效后可刷新，可随时取消。成功后会先验证网盘访问，再保存凭据并重新加载服务。重新加载后需再次输入管理密钥。
 
 网页可以浏览网盘文件夹并选择挂载根目录、修改 STRM 播放地址、调整定时扫描和视频显示方式。根目录与播放地址保存后服务会自动重新加载，扫描设置立即生效。首次部署仍需用脚本准备 Docker 的宿主机目录、UID、FUSE 和端口映射，这些设置由 Docker 控制。
 
@@ -42,7 +52,7 @@ sudo bash manage.sh admin
 
 播放时，播放器先读取 .strm 里的固定局域网网址。云盘桥向夸克请求当前可用的转码地址，选择可用的较高清晰度版本，以 HTTP 302 返回给播放器，由跟随跳转的一端直接向云端取流。云盘桥只处理播放地址，不中转视频。如果媒体服务器开启转码或代理，实际取流端可能是媒体服务器。夸克转码画质、字幕、音轨和原文件可能不同，不保证原画或 4K。没有可用直链时返回 502，不回退至 NAS 中转。参考 [OpenList 的夸克转码说明](https://openlistteam.github.io/docs/zh/guide/drivers/quark.html) 和 [Kodi STRM 格式说明](https://kodi.wiki/view/Internet_video_and_audio_streams)。
 
-## 从 0.2.0 至 0.4.0 升级
+## 从 0.2.0 至 0.5.0 升级
 
 先在旧项目目录执行 `sudo bash manage.sh down`。确认服务已停止，再用新版项目文件覆盖同一目录下的旧版文件，包括隐藏的 .dockerignore。保留原有的 `.env`、`secrets/`、`mount/`、`strm/` 和 `state/` 目录。执行 `sudo bash manage.sh up`，缺少局域网地址时按提示填写。已有 Cookie 和播放密钥可继续使用。启动后执行 `sudo bash manage.sh admin`，按终端输出的地址打开管理中心。请尽量固定 NAS 地址，避免播放器缓存的 URL 失效。
 
@@ -134,6 +144,6 @@ Compose 将专用的 `./mount` 以 rshared 绑定到容器内 `/export`，在其
 
 ## 构建和验证范围
 
-离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.5.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
+离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.6.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
 
-已验证 Docker Compose 配置、脚本语法、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。25 项测试通过，新增扫码等待、过期、取消、会话隔离、验证失败保留旧凭据及网页运行配置持久化验证。原有测试，覆盖 Web 管理权限、搜索分页、设置持久化、扫描调度、模拟夸克响应的 302 跳转及本地 STRM 生成。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。
+已验证 Docker Compose 配置、脚本语法、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。30 项测试通过，新增扫码等待、过期、取消、会话隔离、验证失败保留旧凭据及网页运行配置持久化验证。原有测试覆盖 Web 管理权限、搜索分页、设置持久化、扫描调度、模拟夸克响应的 302 跳转及本地 STRM 生成。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。

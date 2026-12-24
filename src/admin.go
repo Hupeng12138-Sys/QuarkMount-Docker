@@ -204,9 +204,10 @@ func (p *panel) status() any {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	p.l.drive.lock.RLock()
-	connected := p.l.drive.cookie != "" && p.l.drive.cookie != "unconfigured=1"
+	isMobile := p.l.drive.mobile != nil
+	connected := isMobile || (p.l.drive.cookie != "" && !strings.Contains(p.l.drive.cookie, "unconfigured=1"))
 	p.l.drive.lock.RUnlock()
-	return map[string]any{"Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs}
+	return map[string]any{"Mobile": isMobile, "Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs}
 }
 func (p *panel) page(q string, page, size int) any {
 	p.mu.RLock()
@@ -239,7 +240,7 @@ func sendJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
-	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2048))
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536))
 	d.DisallowUnknownFields()
 	return d.Decode(v) == nil && d.Decode(&struct{}{}) == io.EOF
 }
@@ -314,6 +315,10 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch op {
+	case "POST account/mobile":
+		p.importMobile(w, r)
+	case "POST account/mobile/clear":
+		p.clearMobile(w, r)
 	case "POST account/qr", "POST account/poll", "POST account/cancel":
 		p.account(w, r, op, cookie.Value)
 	case "POST runtime":
