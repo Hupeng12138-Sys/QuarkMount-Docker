@@ -69,7 +69,7 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 <aside class="side">
 <div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云盘桥</strong><small>QUARKMOUNT</small></div></div>
 <nav class="nav" id="nav" aria-label="功能导航"></nav>
-<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.6.0</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
+<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.7.0</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
 </aside>
 <main><div class="wrap">
 <header class="top between"><div class="row"><h1 id="title">概览</h1><span id="demo" hidden>演示数据</span></div><div class="actions"><button id="refresh" aria-label="刷新状态" class="btn secondary" title="刷新状态"></button><button id="scan" class="btn primary">立即扫描</button></div></header>
@@ -83,11 +83,16 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 </section>
 <section class="card" id="files">
 <div class="between cardhead"><h2 id="listtitle">最近更新</h2><button class="link" id="showall">查看全部</button><div class="search" id="searchwrap" hidden><span data-i="search"></span><input type="search" id="query" placeholder="搜索视频名称或文件夹" aria-label="搜索视频名称或文件夹"></div></div>
-<table class="files"><thead><tr><th>视频名称</th><th style="width:15%">源文件大小</th><th style="width:21%">网盘更新时间</th><th class="right" style="width:148px">操作</th></tr></thead><tbody id="rows"></tbody></table>
+<table class="files"><thead><tr><th>视频名称</th><th style="width:15%">源文件大小</th><th style="width:21%">网盘更新时间</th><th class="right" style="width:184px">操作</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="pager" class="between pager" hidden><small id="total"></small><div class="row"><button id="prev" class="icon" aria-label="上一页" data-i="left"></button><span id="page" class="mono"></span><button id="next" class="icon" aria-label="下一页" data-i="right"></button></div></div>
 </section>
 <section id="history" hidden><div class="card"><div class="cardhead between"><h2>扫描历史</h2><small>本次运行 · 最近 50 条</small></div><table class="hist"><thead><tr><th>开始时间</th><th>视频数</th><th>更新数</th><th>耗时</th><th>运行状态</th></tr></thead><tbody id="runs"></tbody></table></div></section>
-<section id="settings" class="settings" hidden><form id="mobileForm" class="card block" style="grid-column:1/-1"><h2>Android 手机凭据</h2><p class="muted" id="mobileState">当前使用网页凭据</p><div class="field"><label for="mobileUrl">手机端完整请求 URL</label><input id="mobileUrl" type="password" autocomplete="off" spellcheck="false" maxlength="32768" required placeholder="粘贴 https://drive-m.quark.cn/1/clouddrive/…" style="width:100%"><p class="muted">填入你本人已登录的 Android 夸克 App 请求 URL，须包含 kps、sign、vcode。系统验证当前网盘目录可访问后保存。此入口导入已有凭据，凭据由手机 App 登录取得。</p></div><div class="tools"><button class="btn primary" id="mobileSave" type="submit">验证并启用手机凭据</button><button class="btn" id="mobileClear" type="button" hidden>停用手机凭据</button></div><p class="muted" style="margin-top:14px">启用后目录、挂载读取和视频取流使用 Android 接口。验证失败保留原配置，保存成功后自动重新加载。完整 URL 仅用于提取凭据，不会原样重放。</p></form><div class="card block" style="grid-column:1/-1"><h2>夸克账号</h2><p class="muted" id="accountState">未登录</p><div class="tools"><button id="qrStart" type="button" class="btn primary">夸克扫码登录</button><button id="qrCancel" type="button" class="btn" hidden>取消登录</button></div><div id="qrBox" hidden style="margin-top:20px;text-align:center"><img id="qrImage" width="256" height="256" alt="请使用夸克 App 扫描登录二维码" style="max-width:100%;height:auto;background:white"><p id="qrState" role="status">请使用夸克 App 扫码并在手机上确认</p></div><p class="muted" style="margin-top:16px">此处保存网页凭据并重新加载服务。已启用手机凭据时优先使用手机凭据，可在上方停用。凭据仅保存在本机。</p></div>
+<section id="playback" hidden>
+<div class="settings"><form id="playbackConfig" class="card block"><h2>302 播放策略</h2><p class="muted">优先使用完整音视频地址；画质调整后下次播放生效。</p><div class="field"><label for="quality">最高画质</label><select id="quality"><option value="auto">自动选择最高可用画质</option><option value="4k">4K</option><option value="2k">2K</option><option value="super">1080P</option><option value="high">720P</option><option value="normal">480P</option><option value="low">360P</option></select></div><div class="field"><div class="between"><label for="hlsCompat">HLS 分片地址补全</label><input id="hlsCompat" type="checkbox" class="switch"></div><p class="muted">仅对 Hills、Yamby 生效。NAS 获取并改写清单，视频分片仍由播放器直连。其他客户端保持 302 跳转。</p></div><button class="btn primary" id="playbackSave">保存播放策略</button></form>
+<div class="card block"><h2>目录与视频取链检测</h2><p class="muted">登录、目录读取和视频取链分别验证。取链成功后仍需实际播放器验证云端播放。</p><div id="capabilityResult" style="margin:18px 0"></div><button id="capabilityCheck" class="btn" type="button">分别检测目录与取链</button></div></div>
+<div class="card" style="margin-top:24px;overflow:auto"><div class="cardhead between"><h2>播放日志</h2><small>本次运行 · 最近 100 条 · 自动刷新</small></div><table class="hist"><thead><tr><th>时间</th><th>操作 / 客户端</th><th>影片标识 / 画质</th><th>耗时</th><th>结果</th></tr></thead><tbody id="playbackRows"></tbody></table></div>
+</section>
+<section id="settings" class="settings" hidden><form id="mobileForm" class="card block" style="grid-column:1/-1"><h2>Android 手机凭据</h2><p class="muted" id="mobileState">当前使用网页凭据</p><div class="field"><label for="mobileUrl">手机端完整请求 URL</label><input id="mobileUrl" type="password" autocomplete="off" spellcheck="false" maxlength="32768" required placeholder="粘贴 https://drive-m.quark.cn/1/clouddrive/…" style="width:100%"><p class="muted">填入你本人已登录的 Android 夸克 App 请求 URL，须包含 kps、sign、vcode。系统验证当前网盘目录可访问后保存；保存后请到播放中心单独检测视频取链。此入口导入已有凭据，凭据由手机 App 登录取得。</p></div><div class="tools"><button class="btn primary" id="mobileSave" type="submit">验证并启用手机凭据</button><button class="btn" id="mobileClear" type="button" hidden>停用手机凭据</button></div><p class="muted" style="margin-top:14px">启用后目录、挂载读取和视频取流使用 Android 接口。验证失败保留原配置，保存成功后自动重新加载。完整 URL 仅用于提取凭据，不会原样重放。</p></form><div class="card block" style="grid-column:1/-1"><h2>夸克账号</h2><p class="muted" id="accountState">未登录</p><div class="tools"><button id="qrStart" type="button" class="btn primary">夸克扫码登录</button><button id="qrCancel" type="button" class="btn" hidden>取消登录</button></div><div id="qrBox" hidden style="margin-top:20px;text-align:center"><img id="qrImage" width="256" height="256" alt="请使用夸克 App 扫描登录二维码" style="max-width:100%;height:auto;background:white"><p id="qrState" role="status">请使用夸克 App 扫码并在手机上确认</p></div><p class="muted" style="margin-top:16px">此处保存网页凭据并重新加载服务。已启用手机凭据时优先使用手机凭据，可在上方停用。凭据仅保存在本机。</p></div>
  <form id="runtimeForm" class="card block"><h2>网盘与播放配置</h2><div class="field"><label for="rootId">网盘目录 ID</label><input id="rootId" required pattern="[a-zA-Z0-9_-]{1,128}" placeholder="全部文件填 0"><p class="muted">填写夸克网页版文件夹网址中的目录 ID，根目录填 0。</p><button type="button" class="btn" id="browseRoot" style="margin-top:10px">浏览网盘文件夹</button><div id="folderList" style="max-height:260px;overflow:auto;margin-top:12px"></div></div><div class="field"><label for="baseUrl">STRM 播放地址</label><input id="baseUrl" type="url" required placeholder="http://192.168.1.88:9868"><p class="muted">填写播放器可访问的 NAS 地址及已映射端口。修改后将重新生成 STRM。</p></div><div class="tools"><button class="btn primary" id="runtimeSave">保存并重新加载</button></div><p class="muted" style="margin-top:16px">保存后服务会短暂重启，需要重新登录管理中心。Docker 端口映射、宿主机目录和用户权限在部署配置中设置。</p></form>
 <form id="config" class="card block"><h2><span data-i="sliders"></span>扫描与挂载</h2><p class="muted">保存后自动应用，下次启动时保留。</p>
 <div class="field"><div class="between"><div><b>定时扫描</b><span class="muted">启动时始终扫描一次</span></div><input type="checkbox" id="automatic" class="switch" aria-label="定时扫描"></div></div>
@@ -95,7 +100,7 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 <div class="field"><label for="mode">挂载目录中的视频</label><select id="mode"><option value="strm">显示 STRM 播放入口</option><option value="original">显示原视频文件</option></select><p class="muted">两种模式都会生成本地 STRM 文件。切换后请等待约 45 秒再刷新挂载目录。</p></div>
 <div class="tools"><button type="submit" class="btn primary" id="save">保存设置</button><button class="btn" type="button" id="reset">撤销修改</button></div>
 </form>
-<div class="card block"><h2><span data-i="server"></span>连接信息</h2><div id="connection"></div><div class="tools"><button id="check" class="btn" type="button">检测夸克连接</button></div>
+<div class="card block"><h2><span data-i="server"></span>连接信息</h2><div id="connection"></div><div class="tools"><button id="check" class="btn" type="button">检测目录连接</button></div>
 <div class="tip">夸克授权失效后，点击上方「夸克扫码登录」重新授权。请勿分享管理密钥或 STRM 私密链接。</div></div>
 </section>
 </div></main></div>
@@ -133,7 +138,7 @@ ok:'M4 12l5 5 11-11'
 const ic=(n,cls='')=>'<svg aria-hidden="true" class="i '+cls+'" viewBox="0 0 24 24"><path d="'+paths[n]+'"/></svg>';
 document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i));
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const tabs=[['概览','home'],['视频库','film'],['扫描记录','history'],['系统设置','settings']];
+const tabs=[['概览','home'],['视频库','film'],['扫描记录','history'],['系统设置','settings'],['播放中心','play']];
 $('nav').innerHTML=tabs.map(([title,n],i)=>'<button data-tab="'+i+'">'+ic(n)+title+'</button>').join('');
 $('refresh').innerHTML=ic('refresh')+'<span>刷新</span>';$('showall').innerHTML='查看全部'+ic('right');
 $('demo').hidden=!preview;
@@ -182,16 +187,16 @@ async function videos(){
   const d=v.Path.split('/').slice(0,-1).join(' / ')||'根目录';
   const kind=/\.mkv$/i.test(v.Name)?'violet':/\.mp4$/i.test(v.Name)?'blue':/\.mov$/i.test(v.Name)?'orange':'';
   const text=esc(v.Name);
-  return '<tr><td><div class="cell"><div class="file '+(kind||'')+'" style="'+(kind?'':'background:#e4f6ef;color:#168876')+'">'+ic('film')+'</div><div><strong class="cut" title="'+text+'">'+text+'</strong><small class="cut" title="'+esc(d)+'">'+esc(d)+'</small></div></div></td><td>'+size(v.Size)+'</td><td>'+date(v.Updated)+'</td><td><div class="ops"><a class="icon" data-act="play" data-id="'+i+'" href="'+(preview?'#':'/v/'+encodeURIComponent(v.Token))+'" target="_blank" rel="noreferrer" title="打开播放链接" aria-label="播放 '+text+'">'+ic('play')+'</a>'+[['copy','复制播放链接'],['download','下载 STRM']].map(([a,b])=>'<button class="icon" data-act="'+a+'" data-id="'+i+'" title="'+b+'" aria-label="'+b+' '+text+'">'+ic(a)+'</button>').join('')+'</div></td></tr>'}).join('');
+  return '<tr><td><div class="cell"><div class="file '+(kind||'')+'" style="'+(kind?'':'background:#e4f6ef;color:#168876')+'">'+ic('film')+'</div><div><strong class="cut" title="'+text+'">'+text+'</strong><small class="cut" title="'+esc(d)+'">'+esc(d)+'</small></div></div></td><td>'+size(v.Size)+'</td><td>'+date(v.Updated)+'</td><td><div class="ops"><a class="icon" data-act="play" data-id="'+i+'" href="'+(preview?'#':'/v/'+encodeURIComponent(v.Token))+'" target="_blank" rel="noreferrer" title="打开播放链接" aria-label="播放 '+text+'">'+ic('play')+'</a>'+[['test','测试视频取链'],['copy','复制播放链接'],['download','下载 STRM']].map(([a,b])=>'<button class="icon" data-act="'+a+'" data-id="'+i+'" title="'+b+'" aria-label="'+b+' '+text+'">'+ic(a==='test'?'bolt':a)+'</button>').join('')+'</div></td></tr>'}).join('');
  $('rows').innerHTML=view||'<tr><td colspan="4" class="empty">'+ic('folder')+(q?'没有找到匹配的视频':statusData.Running?'正在整理媒体库…':'暂无视频，请检查目录或重新扫描')+'</td></tr>'
 }
 function navigate(t){
  if(t!==3)cancelQR();tab=t;page=1;mediaReq++;clearTimeout(debounce);
  $('title').textContent=tabs[t][0];document.title=tabs[t][0]+' · 云盘桥';
  $('nav').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('on',i===t);if(i===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
- $('overview').hidden=t!==0;$('files').hidden=t>1;$('history').hidden=t!==2;$('settings').hidden=t!==3;
+ $('overview').hidden=t!==0;$('files').hidden=t>1;$('history').hidden=t!==2;$('settings').hidden=t!==3;$('playback').hidden=t!==4;
  $('pager').hidden=t!==1;$('showall').hidden=t!==0;$('searchwrap').hidden=t!==1;$('listtitle').textContent=t===0?'最近更新':'全部视频';
- if(t===3)fill();else if(t<=1)videos().catch(e=>toast(e.message));
+ if(t===3)fill();else if(t===4){fillPlayback();loadPlayback().catch(e=>toast(e.message))}else if(t<=1)videos().catch(e=>toast(e.message));
 }
 async function refresh(force=false){
  clearTimeout(timer);const ticket=++serial;
@@ -199,6 +204,7 @@ async function refresh(force=false){
   let s=await api('status');if(ticket!==serial)return;
   const old=statusData;statusData=s;render();
   if(!active){active=true;$('app').hidden=false;$('login').hidden=true;navigate(tab)}
+  else if(tab===4)await loadPlayback();
   else if(force||s.Count!==old.Count||s.Runs?.[0]?.Finished!==old.Runs?.[0]?.Finished)await videos();
  }catch(e){if(ticket!==serial)return;if(!active){lock();$('err').textContent=e.message;$('err').hidden=false}else{toast('暂时无法获取状态，将自动重试');$('mounted').textContent='连接中断';$('mounted').className='pill bad'}}
  finally{if(active&&ticket===serial)timer=setTimeout(()=>refresh(),statusData?.Running?2200:12000)}
@@ -215,13 +221,16 @@ $('query').oninput=()=>{clearTimeout(debounce);page=1;debounce=setTimeout(()=>vi
 $('prev').onclick=()=>{if(page>1){page--;videos().catch(e=>toast(e.message))}};
 $('next').onclick=()=>{page++;videos().catch(e=>toast(e.message))};
 $('reset').onclick=()=>fill();
-$('config').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;try{await api('settings',{Minutes:Number($('minutes').value),Automatic:$('automatic').checked,Original:$('mode').value==='original'});toast(preview?'已在演示中应用':'设置已保存');await refresh(true)}catch(e){toast(e.message)}finally{$('save').disabled=false}};
-$('check').onclick=async()=>{const b=$('check');b.disabled=true;b.textContent='检测中…';try{await api('check',{});toast(preview?'演示连接正常':'已成功读取夸克网盘目录')}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='检测夸克连接'}};
+$('config').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;try{await api('settings',{Minutes:Number($('minutes').value),Automatic:$('automatic').checked,Original:$('mode').value==='original',Quality:statusData.Prefs.Quality||'auto',HLSCompat:!!statusData.Prefs.HLSCompat});toast(preview?'已在演示中应用':'设置已保存');await refresh(true)}catch(e){toast(e.message)}finally{$('save').disabled=false}};
+$('check').onclick=async()=>{const b=$('check');b.disabled=true;b.textContent='检测中…';try{await api('check',{});toast(preview?'演示连接正常':'已成功读取夸克网盘目录')}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='检测目录连接'}};
 $('rows').onclick=async e=>{
  const b=e.target.closest('[data-act]');if(!b)return;
  if(preview){e.preventDefault();toast('演示视频不包含真实播放地址');return}
  const action=b.dataset.act;if(action==='play')return;
  const item=items[+b.dataset.id],link=statusData.Base+'/v/'+item.Token;
+ if(action==='test'){
+  b.disabled=true;try{const result=await api('playback/check',{Token:item.Token});toast(result.Result.Message+(result.Result.Code?'（错误码 '+result.Result.Code+'）':''))}catch(e){toast(e.message)}finally{b.disabled=false}return
+ }
  if(action==='copy'){
   try{if(!navigator.clipboard)throw Error();await navigator.clipboard.writeText(link)}catch{
    let a=document.createElement('textarea');a.value=link;a.style.position='fixed';a.style.left='-9999px';document.body.append(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch{}a.remove();if(!ok){prompt('请手动复制此私密链接',link);return}}
@@ -229,7 +238,7 @@ $('rows').onclick=async e=>{
  }
  const a=document.createElement('a');a.download=item.Path.split('/').pop();a.href=URL.createObjectURL(new Blob([link+'\n'],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
 };
-$('mobileForm').onsubmit=async e=>{e.preventDefault();if(preview){$('mobileUrl').value='';toast('演示不保存凭据，请在 NAS 管理页操作');return}const URL=$('mobileUrl').value.trim();$('mobileUrl').value='';$('mobileSave').disabled=true;try{await api('account/mobile',{URL});toast('Android 凭据验证通过，正在重新加载，请稍后登录管理中心');setTimeout(()=>lock(),1200)}catch(e){toast(e.message)}finally{$('mobileSave').disabled=false}};
+$('mobileForm').onsubmit=async e=>{e.preventDefault();if(preview){$('mobileUrl').value='';toast('演示不保存凭据，请在 NAS 管理页操作');return}const URL=$('mobileUrl').value.trim();$('mobileUrl').value='';$('mobileSave').disabled=true;try{await api('account/mobile',{URL});toast('手机凭据目录验证通过，重新加载后请到播放中心检测取链');setTimeout(()=>lock(),1200)}catch(e){toast(e.message)}finally{$('mobileSave').disabled=false}};
  $('mobileClear').onclick=async()=>{if(preview)return;try{await api('account/mobile/clear',{});toast('手机凭据已停用，重新加载后使用已保存的网页凭据');setTimeout(()=>lock(),1200)}catch(e){toast(e.message)}};
  function stopQR(){qrEpoch++;clearTimeout(qrTimer);$('qrBox').hidden=true;$('qrCancel').hidden=true;$('qrImage').removeAttribute('src')}
  function cancelQR(){stopQR();if(active&&!preview)api('account/cancel',{}).catch(()=>{})}
@@ -240,5 +249,10 @@ $('mobileForm').onsubmit=async e=>{e.preventDefault();if(preview){$('mobileUrl')
  let folderStack=[];
  async function folders(id){const r=await api('folders?id='+encodeURIComponent(id));const out=$('folderList');out.replaceChildren();if(folderStack.length){const up=document.createElement('button');up.type='button';up.className='btn';up.textContent='返回上级';up.onclick=()=>folders(folderStack.pop()).catch(e=>toast(e.message));out.append(up)}for(const v of r){const b=document.createElement('button');b.type='button';b.className='btn';b.style.cssText='display:block;width:100%;margin-top:6px;text-align:left';b.textContent='📁 '+v.Name;b.onclick=()=>{folderStack.push(id);$('rootId').value=v.ID;folders(v.ID).catch(e=>toast(e.message))};out.append(b)}if(!r.length){const text=document.createElement('p');text.textContent='当前目录没有子文件夹，可保存此目录';out.append(text)}}
  $('browseRoot').onclick=()=>{if(preview){toast('网盘浏览需要登录真实账号');return}folderStack=[];folders($('rootId').value.trim()||'0').catch(e=>toast(e.message))};
+ function fillPlayback(){const p=statusData.Prefs;$('quality').value=p.Quality||'auto';$('hlsCompat').checked=!!p.HLSCompat;showCapabilities(statusData.Capabilities)}
+ function showCapabilities(result){const out=$('capabilityResult');if(!result){out.textContent='尚未检测。请先扫描至少一个视频。';return}out.innerHTML=[['目录访问',result.Directory],['视频取链',result.Playback]].map(([name,r])=>'<div style="margin:12px 0"><b>'+name+' '+tag(r.State==='ok'?'通过':r.State==='not_tested'?'未检测':'失败',r.State==='error'?'bad':'')+'</b><p class="muted" style="margin-top:8px">'+esc(r.Message)+(r.Code?' · 错误码 '+r.Code:'')+'</p></div>').join('')+'<small>检测时间 '+date(result.At)+'</small>'}
+ async function loadPlayback(){if(preview){$('playbackRows').innerHTML='<tr><td colspan="5" class="empty">演示模式不进行真实取链</td></tr>';return}const logs=await api('playback/logs');if(!active||tab!==4)return;const labels={redirect:'302 跳转',playlist:'HLS 清单',check:'取链检测',error:'播放失败'};$('playbackRows').innerHTML=logs.map(r=>'<tr><td>'+date(r.At,true)+'</td><td>'+esc(labels[r.Action]||r.Action)+'<small>'+esc(r.Client)+'</small></td><td>'+esc(r.Video)+'<small>'+esc(r.Quality||'—')+'</small></td><td>'+r.DurationMS+' ms</td><td>'+tag(r.Kind==='ok'?'成功':'失败',r.Kind==='ok'?'':'bad')+'<small>'+esc(r.Message)+(r.Code?' · '+r.Code:'')+'</small></td></tr>').join('')||'<tr><td colspan="5" class="empty">暂无播放日志，可先检测一个视频</td></tr>'}
+ $('playbackConfig').onsubmit=async e=>{e.preventDefault();if(preview){toast('演示模式不保存播放策略');return}$('playbackSave').disabled=true;try{await api('playback/settings',{Quality:$('quality').value,HLSCompat:$('hlsCompat').checked});toast('播放策略已保存');await refresh(true)}catch(e){toast(e.message)}finally{$('playbackSave').disabled=false}};
+ $('capabilityCheck').onclick=async()=>{if(preview){toast('请在 NAS 上进行真实取链检测');return}const b=$('capabilityCheck');b.disabled=true;b.textContent='正在分别检测…';try{const result=await api('capabilities',{});showCapabilities(result);await loadPlayback()}catch(e){toast(e.message)}finally{b.disabled=false;b.textContent='分别检测目录与取链'}};
  refresh(true);
  </script></body></html>

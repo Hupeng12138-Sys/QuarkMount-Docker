@@ -1,0 +1,30 @@
+name: Verify source and Docker
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache-dependency-path: src/go.sum
+      - name: Test and vet Linux source
+        working-directory: src
+        run: |
+          go test -race -count=1 ./...
+          go vet ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o /tmp/quarkmount-arm64 .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Web runtime with simulated DOM and API
+        run: node scripts/check-web.cjs
+      - name: Check deployment script
+        run: bash -n manage.sh
+      - name: Build Docker image
+        run: docker build -t quarkmount-ci:0.7.0 .

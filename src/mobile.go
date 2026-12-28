@@ -30,7 +30,8 @@ func parseMobile(raw string) (*mobileAccount, error) {
 	if e != nil || u.Scheme != "https" || u.Hostname() != "drive-m.quark.cn" || u.User != nil || u.Fragment != "" || (u.Port() != "" && u.Port() != "443") || !strings.HasPrefix(u.Path, "/1/clouddrive/") {
 		return nil, bad
 	}
-	input, e := url.ParseQuery(u.RawQuery)
+	// Captured App URLs can contain literal '+'. Preserve it as credential data.
+	input, e := url.ParseQuery(strings.ReplaceAll(u.RawQuery, "+", "%2B"))
 	if e != nil {
 		return nil, bad
 	}
@@ -99,7 +100,7 @@ func (p *panel) importMobile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	b, _ := json.Marshal(a)
-	if p.writeState(mobileFile, b) != nil {
+	if p.replaceAccountState(mobileFile, b) != nil {
 		http.Error(w, "无法保存手机凭据，请检查 state 权限", 500)
 		return
 	}
@@ -107,6 +108,12 @@ func (p *panel) importMobile(w http.ResponseWriter, r *http.Request) {
 	p.restartSoon()
 }
 func (p *panel) clearMobile(w http.ResponseWriter, r *http.Request) {
+	p.accountMu.Lock()
+	defer p.accountMu.Unlock()
+	if p.writeState("account.epoch", []byte(randomHex())) != nil {
+		http.Error(w, "无法更新账号索引标识", 500)
+		return
+	}
 	dir, e := os.OpenRoot(p.folder)
 	if e != nil {
 		http.Error(w, "无法读取配置目录", 500)

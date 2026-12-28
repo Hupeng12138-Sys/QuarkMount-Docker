@@ -63,6 +63,8 @@ type Library struct {
 	slots  chan struct{}
 	mu     sync.RWMutex
 	videos map[string]string
+	play   playbackState
+	epoch  string
 }
 
 func newLibrary(d *Drive, c Config) *Library {
@@ -134,16 +136,15 @@ func (l *Library) project(list []Entry) []Entry {
 	return items
 }
 
+type videoInfo struct {
+	URL, Resolution, Format string
+	Height, Width           int
+	Success, Finish         *bool
+}
 type playVariant struct {
 	Resolution string
-	Info       struct {
-		URL        string
-		Height     int
-		Width      int
-		Resolution string
-		Success    *bool
-		Finish     *bool
-	} `json:"video_info"`
+	Info       videoInfo `json:"video_info"`
+	Normal     videoInfo `json:"normal_video_info"`
 }
 
 func quality(v playVariant) int64 {
@@ -174,27 +175,56 @@ func playable(s string) bool {
 	return true
 }
 func (d *Drive) playback(ctx context.Context, id string) (string, error) {
+	link, e := d.playbackLink(ctx, id, "auto")
+	return link.URL, e
+}
+func (d *Drive) playbackLink(ctx context.Context, id, maxQuality string) (playLink, error) {
 	data, _ := json.Marshal(map[string]string{"fid": id, "resolutions": "low,normal,high,super,2k,4k", "supports": "fmp4_av,m3u8,dolby_vision"})
 	var resp struct {
 		Videos []playVariant `json:"video_list"`
 	}
 	if _, err := d.call(ctx, "v2/play/project", url.Values{}, data, &resp); err != nil {
-		return "", err
+		return playLink{}, err
 	}
-	best := ""
+	best := playLink{}
 	rank := int64(-1)
+	ceiling := int64(1 << 62)
+	if maxQuality != "" && maxQuality != "auto" {
+		ceiling = quality(playVariant{Resolution: maxQuality})
+	}
 	for _, v := range resp.Videos {
-		i := v.Info
-		if (i.Success != nil && !*i.Success) || (i.Finish != nil && !*i.Finish) || !playable(i.URL) {
-			continue
-		}
-		if q := quality(v); q > rank {
-			best = i.URL
-			rank = q
+		// Prefer the muxed audio+video rendition over a possibly video-only track.
+		for _, i := range []videoInfo{v.Normal, v.Info} {
+			if (i.Success != nil && !*i.Success) || (i.Finish != nil && !*i.Finish) || !playable(i.URL) {
+				continue
+			}
+			candidate := playVariant{Resolution: v.Resolution, Info: i}
+			q := quality(candidate)
+			// Known resolution labels are a better ceiling than dimensions of wide films.
+			label := v.Resolution
+			if label == "" {
+				label = i.Resolution
+			}
+			level := quality(playVariant{Resolution: label})
+			if maxQuality != "" && maxQuality != "auto" && ((level > 0 && level > ceiling) || (level == 0 && (q == 0 || q > ceiling))) {
+				continue
+			}
+			if q > rank {
+				label = strings.ToLower(label)
+				if !validQuality(label) && label != "dolby_vision" && label != "dolby" && label != "dv" {
+					label = "auto"
+				}
+				if label == "" {
+					label = "auto"
+				}
+				best = playLink{URL: i.URL, Quality: label, HLS: strings.Contains(strings.ToLower(i.URL+" "+i.Format), "m3u8")}
+				rank = q
+			}
+			break
 		}
 	}
-	if best == "" {
-		return "", errors.New("夸克未提供可用的转码地址")
+	if best.URL == "" {
+		return playLink{}, errors.New("夸克未提供可用的转码地址")
 	}
 	return best, nil
 }
@@ -225,28 +255,50 @@ func (l *Library) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	select {
-	case l.slots <- struct{}{}:
-		defer func() { <-l.slots }()
-	default:
-		w.Header().Set("Retry-After", "3")
-		http.Error(w, "Busy", 429)
-		return
-	}
-	dst, e := l.drive.playback(r.Context(), id)
+	started := time.Now()
+	quality, compat := l.playbackPrefs()
+	dst, e := l.getPlayback(r.Context(), id, quality, false)
 	if e != nil {
-		if errors.Is(e, expired) {
-			http.Error(w, "Quark denied playback. Check account access and session.", 502)
-		} else {
-			http.Error(w, "No direct playback URL available.", 502)
+		l.recordPlayback("error", token, r.UserAgent(), "", started, e)
+		p := describePlayback(e)
+		w.Header().Set("X-QuarkMount-Error", p.Kind)
+		if p.Code != 0 {
+			w.Header().Set("X-QuarkMount-Code", strconv.Itoa(p.Code))
 		}
+		status := 502
+		if errors.Is(e, playbackBusy) {
+			status = 429
+			w.Header().Set("Retry-After", "3")
+		}
+		http.Error(w, p.Message, status)
 		return
 	}
-	w.Header().Set("Location", dst)
+	client := playerName(r.UserAgent())
+	if compat && dst.HLS && (client == "hills" || client == "yamby") {
+		playlist, err := l.playlist(r.Context(), dst.URL)
+		if err != nil {
+			l.recordPlayback("error", token, r.UserAgent(), dst.Quality, started, err)
+			http.Error(w, describePlayback(err).Message, 502)
+			return
+		}
+		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl; charset=utf-8")
+		w.Header().Set("Content-Length", strconv.Itoa(len(playlist)))
+		w.WriteHeader(200)
+		if r.Method != "HEAD" {
+			_, _ = w.Write(playlist)
+		}
+		l.recordPlayback("playlist", token, r.UserAgent(), dst.Quality, started, nil)
+		return
+	}
+	w.Header().Set("Location", dst.URL)
 	w.WriteHeader(http.StatusFound)
+	l.recordPlayback("redirect", token, r.UserAgent(), dst.Quality, started, nil)
 }
 func (l *Library) start(addr, dir string, trigger chan struct{}) (func(), error) {
 	l.panel.trigger = trigger
+	if e := l.restore(dir); e != nil {
+		report("无法恢复播放索引，将等待重新扫描")
+	}
 	ln, e := net.Listen("tcp4", addr)
 	if e != nil {
 		return nil, e

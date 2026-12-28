@@ -65,7 +65,7 @@ func TestPlaybackHTTP(t *testing.T) {
 	client := server.Client()
 	client.CheckRedirect = func(r *http.Request, v []*http.Request) error { return http.ErrUseLastResponse }
 	addr := strings.Replace(strings.TrimSpace(entry.Inline), l.conf.Base, server.URL, 1)
-	for n, method := range []string{"GET", "HEAD"} {
+	for _, method := range []string{"GET", "HEAD"} {
 		req, _ := http.NewRequest(method, addr, nil)
 		req.Header.Set("Range", "bytes=200-")
 		resp, e := client.Do(req)
@@ -74,12 +74,12 @@ func TestPlaybackHTTP(t *testing.T) {
 		}
 		b, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if resp.StatusCode != 302 || resp.Header.Get("Location") != fmt.Sprintf("https://cdn.example/video?play=%d", n+1) || len(b) > 0 || !strings.Contains(resp.Header.Get("Cache-Control"), "no-store") || resp.Header.Get("Set-Cookie") != "" {
+		if resp.StatusCode != 302 || resp.Header.Get("Location") != "https://cdn.example/video?play=1" || len(b) > 0 || !strings.Contains(resp.Header.Get("Cache-Control"), "no-store") || resp.Header.Get("Set-Cookie") != "" {
 			t.Fatal("redirect or confidentiality failure")
 		}
 	}
-	if calls != 2 {
-		t.Fatal("must refresh without downloading media")
+	if calls != 1 {
+		t.Fatal("HEAD and GET should share the short-lived URL without downloading media")
 	}
 }
 func TestRejectUnsignedAndUnavailable(t *testing.T) {

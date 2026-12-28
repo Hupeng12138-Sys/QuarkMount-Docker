@@ -175,13 +175,24 @@ func (p *panel) account(w http.ResponseWriter, r *http.Request, op, owner string
 	d.lock.RLock()
 	secret = d.cookie
 	d.lock.RUnlock()
-	if e := p.writeState("account.cookie", []byte(secret)); e != nil {
+	if e := p.replaceAccountState("account.cookie", []byte(secret)); e != nil {
 		http.Error(w, "无法保存登录凭据，请检查 state 权限", 500)
 		return
 	}
 	q.cookies = nil
 	sendJSON(w, 200, map[string]string{"State": "success"})
 	p.restartSoon()
+}
+
+// Change the account generation before replacing credentials. A failed second
+// write can force a rescan, but can never restore routes from another account.
+func (p *panel) replaceAccountState(name string, b []byte) error {
+	p.accountMu.Lock()
+	defer p.accountMu.Unlock()
+	if e := p.writeState("account.epoch", []byte(randomHex())); e != nil {
+		return e
+	}
+	return p.writeState(name, b)
 }
 func (p *panel) runtime(w http.ResponseWriter, r *http.Request) {
 	var s runtimeSettings

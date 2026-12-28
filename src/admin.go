@@ -30,6 +30,8 @@ type preferences struct {
 	Minutes   int
 	Automatic bool
 	Original  bool
+	Quality   string
+	HLSCompat bool
 }
 type mediaItem struct {
 	Name, Path, Token string
@@ -41,6 +43,7 @@ type scanRecord struct {
 	Error                   string
 }
 type panel struct {
+	accountMu            sync.Mutex
 	qr                   qrLogin
 	restart              func()
 	mu                   sync.RWMutex
@@ -58,6 +61,8 @@ type panel struct {
 	running, queued      bool
 	started, next        int64
 	found, dirs, skipped int
+	plays                []playbackRecord
+	capabilities         *capabilityReport
 }
 
 func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (*panel, error) {
@@ -71,6 +76,15 @@ func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (
 		return nil, errors.New("无法读取管理配置目录 state，请检查权限")
 	}
 	defer dir.Close()
+	epoch, e := dir.ReadFile("account.epoch")
+	if errors.Is(e, os.ErrNotExist) {
+		epoch = []byte(randomHex())
+		e = atomicWrite(dir, "account.epoch", epoch, 0600)
+	}
+	if decoded, err := hex.DecodeString(string(epoch)); e != nil || err != nil || len(decoded) != 32 {
+		return nil, errors.New("账号索引标识无效，请检查 state/account.epoch")
+	}
+	l.epoch = string(epoch)
 	b, e := dir.ReadFile(settingsFile)
 	if e == nil {
 		if json.Unmarshal(b, &p.prefs) != nil || !p.prefs.valid() {
@@ -79,9 +93,23 @@ func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (
 	} else if !errors.Is(e, os.ErrNotExist) {
 		return nil, errors.New("读取管理配置失败")
 	}
+	l.drive.saveCookie = func(cookie string) error {
+		p.accountMu.Lock()
+		defer p.accountMu.Unlock()
+		epoch, e := os.ReadFile(p.folder + "/account.epoch")
+		if e != nil {
+			return e
+		}
+		if string(epoch) != l.epoch {
+			return nil
+		} // A new account is pending restart.
+		return p.writeState("account.cookie", []byte(cookie))
+	}
 	return p, nil
 }
-func (s preferences) valid() bool { return s.Minutes >= 5 && s.Minutes <= 10080 }
+func (s preferences) valid() bool {
+	return s.Minutes >= 5 && s.Minutes <= 10080 && validQuality(s.Quality)
+}
 func (l *Library) original() bool {
 	if l.panel == nil {
 		return l.conf.Original
@@ -110,6 +138,10 @@ func (p *panel) publish(items []mediaItem, files map[string]string, skipped int)
 	p.mu.Unlock()
 }
 func friendly(e error) string {
+	var upstream *providerError
+	if errors.As(e, &upstream) {
+		return describePlayback(e).Message + fmt.Sprintf("（状态 %d，错误码 %d）", upstream.Status, upstream.Code)
+	}
 	switch {
 	case e == nil:
 		return ""
@@ -207,7 +239,7 @@ func (p *panel) status() any {
 	isMobile := p.l.drive.mobile != nil
 	connected := isMobile || (p.l.drive.cookie != "" && !strings.Contains(p.l.drive.cookie, "unconfigured=1"))
 	p.l.drive.lock.RUnlock()
-	return map[string]any{"Mobile": isMobile, "Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs}
+	return map[string]any{"Mobile": isMobile, "Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs, "Capabilities": p.capabilities}
 }
 func (p *panel) page(q string, page, size int) any {
 	p.mu.RLock()
@@ -315,6 +347,33 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch op {
+	case "POST capabilities":
+		p.checkCapabilities(w, r)
+	case "POST playback/check":
+		p.checkVideo(w, r)
+	case "GET playback/logs":
+		p.mu.RLock()
+		logs := append([]playbackRecord{}, p.plays...)
+		p.mu.RUnlock()
+		sendJSON(w, 200, logs)
+	case "POST playback/settings":
+		var req struct {
+			Quality   string
+			HLSCompat bool
+		}
+		if !readJSON(w, r, &req) || !validQuality(req.Quality) {
+			http.Error(w, "请选择有效画质", 400)
+			return
+		}
+		p.mu.RLock()
+		prefs := p.prefs
+		p.mu.RUnlock()
+		prefs.Quality, prefs.HLSCompat = req.Quality, req.HLSCompat
+		if p.save(prefs) != nil {
+			http.Error(w, "保存失败，请检查 state 权限", 500)
+			return
+		}
+		w.WriteHeader(204)
 	case "POST account/mobile":
 		p.importMobile(w, r)
 	case "POST account/mobile/clear":

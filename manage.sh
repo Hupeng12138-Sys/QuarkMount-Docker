@@ -39,10 +39,23 @@ write_cookie(){
   printf '%s\n' "$value" > "$tmp"
   unset value
   mv -fT -- "$tmp" secrets/cookie.txt
+  if [[ -d state ]]; then
+    local saved epoch
+    epoch=$(mktemp state/.epoch.XXXXXXXX)
+    od -An -N32 -tx1 /dev/urandom | tr -d '[:space:]' > "$epoch"
+    chown --reference=state "$epoch"
+    chmod 600 "$epoch"
+    mv -fT -- "$epoch" state/account.epoch
+    saved=$(mktemp state/.cookie.XXXXXXXX)
+    cat secrets/cookie.txt > "$saved"
+    chown --reference=state "$saved"
+    chmod 600 "$saved"
+    mv -fT -- "$saved" state/account.cookie
+  fi
 }
 if [[ $action == cookie ]]; then
   write_cookie
-  echo "已更新。请重新执行 sudo bash manage.sh up 以重新加载。"
+  echo "网页登录凭据已更新。请重新执行 sudo bash manage.sh up 以重新加载；已启用的手机凭据仍优先使用。"
   exit 0
 fi
 shared(){ [[ "$(findmnt -rn -T "$p" -o PROPAGATION)" == *shared* ]]; }

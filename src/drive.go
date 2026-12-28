@@ -63,12 +63,13 @@ type Entry struct {
 	Updated  int64  `json:"updated_at"`
 }
 type Drive struct {
-	mobile *mobileAccount
-	video  *Library
-	client *http.Client
-	lock   sync.RWMutex
-	cookie string
-	slots  chan struct{}
+	mobile     *mobileAccount
+	video      *Library
+	client     *http.Client
+	lock       sync.RWMutex
+	cookie     string
+	saveCookie func(string) error
+	slots      chan struct{}
 }
 
 func newDrive(cookie string) *Drive {
@@ -115,8 +116,9 @@ func (d *Drive) request(ctx context.Context, method, addr string, payload []byte
 	if err != nil {
 		return nil, network
 	}
-	if req.URL.Host == "drive.quark.cn" && trusted(res.Request.URL) {
+	if req.URL.Host == "drive.quark.cn" && trusted(res.Request.URL) && res.StatusCode >= 200 && res.StatusCode < 300 {
 		d.lock.Lock()
+		previous := d.cookie
 		for _, ck := range res.Cookies() {
 			if (ck.Name != "__puus" && ck.Name != "__pus") || ck.Value == "" {
 				continue
@@ -134,15 +136,18 @@ func (d *Drive) request(ctx context.Context, method, addr string, payload []byte
 			}
 			d.cookie = strings.Join(parts, ";")
 		}
+		if previous != d.cookie && d.saveCookie != nil {
+			if e := d.saveCookie(d.cookie); e != nil {
+				report("网页登录凭据刷新后保存失败，请检查 state 目录权限")
+			}
+		}
 		d.lock.Unlock()
 	}
-	if res.StatusCode == 401 || res.StatusCode == 403 {
-		res.Body.Close()
-		return nil, expired
-	}
 	if res.StatusCode >= 300 || res.StatusCode < 200 {
+		var details Reply
+		_ = json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&details)
 		res.Body.Close()
-		return nil, fmt.Errorf("夸克服务返回 HTTP %d", res.StatusCode)
+		return nil, &providerError{Status: res.StatusCode, Code: details.Code}
 	}
 	return res, nil
 }
@@ -182,7 +187,7 @@ func (d *Drive) call(ctx context.Context, action string, q url.Values, b []byte,
 		return nil, malformed
 	}
 	if resp.Code != 0 || resp.Status >= 400 {
-		return nil, fmt.Errorf("%w（%d / %d）", expired, resp.Status, resp.Code)
+		return nil, &providerError{Status: resp.Status, Code: resp.Code}
 	}
 	if json.Unmarshal(resp.Data, dst) != nil {
 		return nil, malformed

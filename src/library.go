@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -11,6 +12,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"sort"
 	"strings"
 	"time"
 )
@@ -58,28 +60,103 @@ func fileHash(dir *os.Root, p string) (string, error) {
 }
 
 type catalog struct {
-	Files map[string]string
+	Files  map[string]string
+	Scope  string
+	Videos map[string]string
+	Items  []mediaItem
 }
 
 func readIndex(dir *os.Root) (map[string]string, error) {
+	state, e := readCatalog(dir)
+	return state.Files, e
+}
+func readCatalog(dir *os.Root) (catalog, error) {
 	f, e := dir.Open(indexFile)
 	if errors.Is(e, os.ErrNotExist) {
-		return map[string]string{}, nil
+		return catalog{Files: map[string]string{}}, nil
 	}
 	if e != nil {
-		return nil, e
+		return catalog{}, e
 	}
 	defer f.Close()
 	var state catalog
 	if e = json.NewDecoder(io.LimitReader(f, 64<<20)).Decode(&state); e != nil || state.Files == nil {
-		return nil, errors.New("媒体索引无法读取")
+		return catalog{}, errors.New("媒体索引无法读取")
 	}
 	for p, h := range state.Files {
 		if !strings.HasSuffix(p, ".strm") || strings.HasPrefix(p, "/") || path.Clean(p) != p || strings.HasPrefix(p, "../") || len(h) != 64 {
-			return nil, errors.New("无效媒体索引")
+			return catalog{}, errors.New("无效媒体索引")
 		}
 	}
-	return state.Files, nil
+	return state, nil
+}
+
+// Bind a saved map to this account, root and playback key. Refreshing rotating
+// web cookies must not change the binding. Other explicit credential changes do.
+func (l *Library) scope() string {
+	d := l.drive
+	identity := ""
+	if d.mobile != nil {
+		identity = "android\x00" + d.mobile.Params.Encode()
+	} else {
+		d.lock.RLock()
+		cookie := d.cookie
+		d.lock.RUnlock()
+		var parts []string
+		for _, part := range strings.Split(cookie, ";") {
+			part = strings.TrimSpace(part)
+			name, _, _ := strings.Cut(part, "=")
+			if name != "__puus" && name != "__pus" && part != "" {
+				parts = append(parts, part)
+			}
+		}
+		sort.Strings(parts)
+		identity = "web\x00" + strings.Join(parts, ";")
+		if len(parts) == 0 {
+			identity = "web\x00" + cookie
+		}
+	}
+	mac := hmac.New(sha256.New, l.conf.Key)
+	mac.Write([]byte(l.root + "\x00" + l.epoch + "\x00" + identity))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+func (l *Library) restore(folder string) error {
+	dir, e := os.OpenRoot(folder)
+	if e != nil {
+		return e
+	}
+	defer dir.Close()
+	state, e := readCatalog(dir)
+	if e != nil {
+		return e
+	}
+	if state.Scope == "" || state.Scope != l.scope() {
+		return nil
+	}
+	videos := map[string]string{}
+	for token, id := range state.Videos {
+		if !validID.MatchString(id) || token != l.token(id) {
+			return malformed
+		}
+		videos[token] = id
+	}
+	var items []mediaItem
+	for _, m := range state.Items {
+		if _, ok := state.Files[m.Path]; !ok {
+			return malformed
+		}
+		if _, ok := videos[m.Token]; !ok {
+			return malformed
+		}
+		items = append(items, m)
+	}
+	l.mu.Lock()
+	l.videos = videos
+	l.mu.Unlock()
+	if l.panel != nil {
+		l.panel.publish(items, state.Files, 0)
+	}
+	return nil
 }
 func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 	dir, e := os.OpenRoot(folder)
@@ -135,10 +212,6 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 			}
 		}
 	}
-	// Only after a complete remote scan may stale playback links be revoked.
-	l.mu.Lock()
-	l.videos = active
-	l.mu.Unlock()
 	next := map[string]string{}
 	changed := 0
 	conflicts := 0
@@ -184,12 +257,23 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 	if conflicts > 0 {
 		report("跳过用户文件或已编辑文件", conflicts)
 	}
-	state, e := json.Marshal(catalog{Files: next})
+	filtered := make([]mediaItem, 0, len(items))
+	for _, m := range items {
+		if _, ok := next[m.Path]; ok {
+			filtered = append(filtered, m)
+		}
+	}
+	state, e := json.Marshal(catalog{Files: next, Scope: l.scope(), Videos: active, Items: filtered})
 	if e == nil {
 		e = atomicWrite(dir, indexFile, state, 0600)
 	}
-	if e == nil && l.panel != nil {
-		l.panel.publish(items, next, conflicts)
+	if e == nil {
+		l.mu.Lock()
+		l.videos = active
+		l.mu.Unlock()
+		if l.panel != nil {
+			l.panel.publish(filtered, next, conflicts)
+		}
 	}
 	return len(pending), changed, e
 }
