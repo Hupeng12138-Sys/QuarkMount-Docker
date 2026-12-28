@@ -53,6 +53,9 @@ type transferJob struct {
 	ScanQueued                                       bool
 	RemoteTask, Scope, Fingerprint                   string
 	Trail                                            []string
+	WatchID                                          string    `json:",omitempty"`
+	WatchEpisodes                                    []int     `json:",omitempty"`
+	WatchApplied                                     bool      `json:",omitempty"`
 	Checking                                         bool      `json:"-"`
 	LastChecked                                      time.Time `json:"-"`
 	Polls                                            int       `json:"-"`
@@ -92,6 +95,16 @@ func loadTransfers(folder string) (*transferStore, error) {
 			return nil, errors.New("转存记录格式无效，请检查备份")
 		}
 		seen[j.ID] = true
+		if j.WatchID != "" {
+			if len(j.WatchID) != 64 || !validID.MatchString(j.WatchID) || len(j.WatchEpisodes) < 1 || len(j.WatchEpisodes) > 20 {
+				return nil, errors.New("追剧转存记录格式无效，请检查备份")
+			}
+			for _, n := range j.WatchEpisodes {
+				if n < 1 || n > 999 {
+					return nil, errors.New("追剧任务集数无效")
+				}
+			}
+		}
 		if j.State == "submitting" {
 			j.State = "uncertain"
 			j.Message = "应用已重启，提交结果未确认；请先检查网盘，不会自动重复转存"
@@ -493,7 +506,7 @@ func (p *panel) saveShare(w http.ResponseWriter, r *http.Request, ctx context.Co
 		removed := false
 		for i := len(s.Jobs) - 1; i >= 0; i-- {
 			j := s.Jobs[i]
-			if !removed && j.State != "pending" && j.State != "submitting" {
+			if !removed && j.State != "pending" && j.State != "submitting" && (j.WatchID == "" || j.WatchApplied) {
 				removed = true
 				continue
 			}
@@ -516,13 +529,16 @@ func (p *panel) saveShare(w http.ResponseWriter, r *http.Request, ctx context.Co
 	pv.JobID = job.ID
 	s.mu.Unlock()
 	b, _ := json.Marshal(map[string]any{"fid_list": req.Files, "fid_token_list": tokens, "to_pdir_fid": dest.Folders[0].ID, "pwd_id": copy.ShareID, "stoken": copy.Stoken, "pdir_fid": copy.Page.Parent, "scene": "link"})
+	sendJSON(w, 200, p.executeTransfer(ctx, s, job.ID, b))
+}
+func (p *panel) executeTransfer(ctx context.Context, s *transferStore, id string, b []byte) transferView {
 	var result struct {
 		TaskID string `json:"task_id"`
 		Status *int   `json:"status"`
 	}
-	_, e = p.l.drive.cloudCall(ctx, "share/sharepage/save", url.Values{}, b, &result)
+	_, e := p.l.drive.cloudCall(ctx, "share/sharepage/save", url.Values{}, b, &result)
 	s.mu.Lock()
-	j := s.findLocked(job.ID)
+	j := s.findLocked(id)
 	j.Updated = time.Now().UnixMilli()
 	if e != nil {
 		var provider *providerError
@@ -555,7 +571,7 @@ func (p *panel) saveShare(w http.ResponseWriter, r *http.Request, ctx context.Co
 	}
 	view := j.view()
 	s.mu.Unlock()
-	sendJSON(w, 200, view)
+	return view
 }
 func (p *panel) queueTransferScan(trail []string) bool {
 	if !p.transferReady() || !p.l.selection().inside(trail) {
@@ -576,18 +592,24 @@ func (p *panel) transferStatus(w http.ResponseWriter, r *http.Request, ctx conte
 		http.Error(w, "任务标识无效", 400)
 		return
 	}
-	s.mu.Lock()
-	j := s.findLocked(req.ID)
-	if j == nil {
-		s.mu.Unlock()
+	view, e := p.pollTransfer(ctx, s, req.ID)
+	if e != nil {
 		http.Error(w, "找不到此账号的转存记录", 404)
 		return
+	}
+	sendJSON(w, 200, view)
+}
+func (p *panel) pollTransfer(ctx context.Context, s *transferStore, id string) (transferView, error) {
+	s.mu.Lock()
+	j := s.findLocked(id)
+	if j == nil {
+		s.mu.Unlock()
+		return transferView{}, os.ErrNotExist
 	}
 	if j.State != "pending" || j.Checking || time.Since(j.LastChecked) < 1500*time.Millisecond {
 		view := j.view()
 		s.mu.Unlock()
-		sendJSON(w, 200, view)
-		return
+		return view, nil
 	}
 	if j.Scope != p.l.scope() {
 		j.State = "uncertain"
@@ -595,8 +617,7 @@ func (p *panel) transferStatus(w http.ResponseWriter, r *http.Request, ctx conte
 		_ = s.writeLocked()
 		view := j.view()
 		s.mu.Unlock()
-		sendJSON(w, 200, view)
-		return
+		return view, nil
 	}
 	j.Checking = true
 	j.LastChecked = time.Now()
@@ -609,12 +630,11 @@ func (p *panel) transferStatus(w http.ResponseWriter, r *http.Request, ctx conte
 	_, e := p.l.drive.cloudCall(ctx, "task", url.Values{"task_id": {task}, "retry_index": {strconv.Itoa(index)}}, nil, &result)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	j = s.findLocked(req.ID)
+	j = s.findLocked(id)
 	j.Checking = false
 	if e != nil || result.Status == nil {
 		j.Message = "暂时无法确认进度，请稍后检查；不会重复提交转存"
-		sendJSON(w, 200, j.view())
-		return
+		return j.view(), nil
 	}
 	j.Updated = time.Now().UnixMilli()
 	switch *result.Status {
@@ -634,5 +654,5 @@ func (p *panel) transferStatus(w http.ResponseWriter, r *http.Request, ctx conte
 	if s.writeLocked() != nil {
 		j.Message += "；进度保存失败，请先检查网盘"
 	}
-	sendJSON(w, 200, j.view())
+	return j.view(), nil
 }

@@ -386,6 +386,9 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if p.discoverOperation(w, r, op) {
 		return
 	}
+	if p.watchOperation(w, r, op) {
+		return
+	}
 	if p.manager != nil && op != "POST logout" {
 		p.manager.admin(w, r, op, cookie.Value)
 		return

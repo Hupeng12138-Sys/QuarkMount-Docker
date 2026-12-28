@@ -55,6 +55,8 @@ type accountManager struct {
 	running, closed                   bool
 	transferMu                        sync.Mutex
 	transfers                         map[string]*transferStore
+	watchMu                           sync.Mutex
+	watchState                        *watchManager
 }
 
 func validAccountID(id string) bool {
@@ -304,6 +306,12 @@ func (m *accountManager) close() {
 		e.cancel()
 		<-e.done
 	}
+	m.watchMu.Lock()
+	watch := m.watchState
+	m.watchMu.Unlock()
+	if watch != nil {
+		watch.wait()
+	}
 }
 func (m *accountManager) start(addr string) (func(), error) {
 	ln, e := net.Listen("tcp4", addr)
@@ -317,6 +325,11 @@ func (m *accountManager) start(addr string) (func(), error) {
 		m.startEntry(entry)
 	}
 	m.editMu.Unlock()
+	if watch, err := m.front.watches(); err == nil {
+		watch.start(m.ctx)
+	} else {
+		report("追剧配置无法读取，自动追剧未启动")
+	}
 	go func() {
 		if err := server.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			report("多账号 Web 服务异常退出")
