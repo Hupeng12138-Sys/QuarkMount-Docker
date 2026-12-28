@@ -335,9 +335,12 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Path == "/" && r.Method == "GET" {
 		nonce := randomHex()
+		digest := dashboardDigest()
+		w.Header().Set("X-Yunqiao-Version", appVersion)
+		w.Header().Set("X-Yunqiao-UI", digest)
 		w.Header().Set("Content-Security-Policy", fmt.Sprintf("default-src 'none'; script-src 'nonce-%s'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", nonce))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		io.WriteString(w, strings.ReplaceAll(dashboard, "__NONCE__", nonce))
+		io.WriteString(w, strings.NewReplacer("__NONCE__", nonce, "__UI_DIGEST__", digest).Replace(dashboard))
 		return
 	}
 	// Require an explicit same-origin request. No cross-origin grants.

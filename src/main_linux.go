@@ -233,6 +233,9 @@ func run() error {
 		return errors.New("参数错误")
 	}
 	switch os.Args[1] {
+	case "version":
+		fmt.Printf("云桥 %s\nUI %s\n", appVersion, dashboardDigest())
+		return nil
 	case "admin-set":
 		return setAdminFromReader("/state", os.Stdin)
 	case "admin-status":

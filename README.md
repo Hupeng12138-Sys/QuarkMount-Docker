@@ -1,6 +1,10 @@
-# 云桥 Docker 版 0.15.0
+# 云桥 Docker 版 0.15.1
 
 将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一个 Docker 实例可同时管理最多 20 个夸克账号。无需安装原生 FPK 或 OpenList。
+
+## 0.15.1 固定导航与运行版本校验
+
+四个主导航和八个设置分类直接保留在服务返回的页面中，左上角 Logo 可返回发现；新增程序版本与页面摘要，升级时校验容器实际嵌入的页面，避免仅看镜像标签判断升级结果。CI 同时提取两种离线镜像核对完整页面。针对导航缺失的升级与排查步骤见 [0.15.1 说明](UPGRADE-0.15.1.md)。原账号、追剧、播放地址与 STRM 数据沿用。
 
 ## 0.15.0 发现首页与集中设置
 
@@ -207,6 +211,6 @@ Compose 将专用的 `./mount` 以 rshared 绑定到容器内 `/export`，在其
 
 ## 构建和验证范围
 
-离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.15.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理账号、播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
+离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.15.1 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理账号、播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
 
-本地通过 121 项 Windows 可运行测试及 Web 模拟 DOM/API 流程检查，覆盖多账号、目录选择、外部搜索、分享转存与进度、后台追剧和任务恢复、重复提交防护、凭据隔离、播放及 HLS 等功能。已验证两份 Compose 配置、两种 Linux 架构交叉编译、镜像清单与层、程序权限和 SHA-256。GitHub CI 执行 Linux 竞态检测、vet、ARM64 构建、Bash 语法、Docker 构建及非 root 管理员初始化。本地没有 Docker 引擎或飞牛设备，尚未实测 docker load、真实夸克分享转存和播放、内核 FUSE 挂载传播，请先选择少量内容验证。
+本地通过 122 项 Windows 可运行测试及 Web 模拟 DOM/API 流程检查，覆盖多账号、目录选择、外部搜索、分享转存与进度、后台追剧和任务恢复、重复提交防护、凭据隔离、播放及 HLS 等功能。已验证两份 Compose 配置、两种 Linux 架构交叉编译、镜像清单与层、程序权限和 SHA-256。GitHub CI 执行 Linux 竞态检测、vet、ARM64 构建、Bash 语法、Docker 构建及非 root 管理员初始化。本地没有 Docker 引擎或飞牛设备，尚未实测 docker load、真实夸克分享转存和播放、内核 FUSE 挂载传播，请先选择少量内容验证。

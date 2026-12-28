@@ -8,8 +8,8 @@ dest="$p/Quark"
 die(){ printf '错误：%s\n' "$*" >&2; exit 1; }
 action=${1:-help}
 case "$action" in
-  up|cookie|prepare|status|logs|down|release|scan|admin) ;;
-  *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan|admin}"; exit 0;;
+  up|cookie|prepare|status|logs|down|release|scan|admin|version) ;;
+  *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan|admin|version}"; exit 0;;
 esac
 [[ $EUID -eq 0 ]] || die "请使用 sudo bash manage.sh $action"
 for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key strm strm-accounts state .env; do
@@ -87,6 +87,20 @@ if [[ $action == prepare ]]; then prepare; echo "专用目录已就绪"; exit 0;
 docker compose version >/dev/null || die "需要 Docker Compose v2 或更高版本"
 dc(){ docker compose --project-name quarkmount --env-file .env -f compose.yaml "$@"; }
 unset OWNER_UID ACCESS QUARK_ROOT STRM_HOST STRM_PORT VIDEO_MODE STRM_INTERVAL
+verify_running_ui(){
+  local expected actual
+  [[ -f images/ui.sha256 ]] || die "缺少页面校验文件，请完整覆盖新版程序与 images 目录"
+  expected=$(awk 'NR==1 { print $1 }' images/ui.sha256)
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || die "页面校验文件无效"
+  actual=$(dc exec -T quarkmount /quarkmount version) || die "运行容器不支持版本校验，请使用新版 manage.sh up 重建"
+  [[ "$actual" == $'云桥 0.15.1\nUI '"$expected" ]] || die "运行容器与发布包不一致。请在原部署目录完整覆盖新版，再运行 sudo bash manage.sh up"
+  printf '%s\n' "$actual"
+}
+if [[ $action == version ]]; then
+  [[ -f .env ]] || die "请先在原项目目录启动服务"
+  verify_running_ui
+  exit 0
+fi
 load_image(){
   local image="images/quarkmount-$arch.tar"
   [[ -f "$image" ]] || die "缺少离线镜像 $image"
@@ -96,7 +110,7 @@ load_image(){
 admin_container(){
   docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
     --security-opt no-new-privileges:true --user "$owner:65532" \
-    --volume "$base/state:/state:rw" quarkmount-local:0.15.0 "$@"
+    --volume "$base/state:/state:rw" quarkmount-local:0.15.1 "$@"
 }
 write_admin(){
   [[ -t 0 && -t 1 ]] || die "设置管理账号需要交互终端，请通过 SSH 运行 sudo bash manage.sh admin"
@@ -182,6 +196,7 @@ if [[ $action == up ]]; then
   dc up -d --force-recreate --pull never
   for ((i=0; i<42; i++)); do
     if ours && dc exec -T quarkmount /quarkmount health >/dev/null 2>&1; then
+      verify_running_ui
       printf '已验证宿主机挂载：%s\n' "$dest"
       printf '本地 STRM 媒体目录：%s/strm （后台扫描中，可通过 logs 查看进度）\n' "$base"
       web_host=$(sed -n 's/^STRM_HOST=//p' .env)

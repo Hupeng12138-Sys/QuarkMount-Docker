@@ -13,7 +13,7 @@ class Element{
  querySelector(){return new Element('button')}
  querySelectorAll(){return [0,1,2,3,4,5,6,8,9].map(i=>{const b=new Element('nav'+i);b.dataset.tab=String(i);return b})}
 }
-const document={title:'',querySelectorAll(){return []},getElementById(id){assert(ids.has(id),'Unknown HTML id '+id);if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id)}};
+const document={title:'',querySelectorAll(){return []},getElementById(id){assert(ids.has(id),'Unknown HTML id '+id);if(!elements.has(id)){const el=new Element(id);if(['nav','settingsMenu'].includes(id)){const start=html.indexOf('id="'+id+'"'),end=html.indexOf('</nav>',start);el.innerHTML=html.slice(html.indexOf('>',start)+1,end)}elements.set(id,el)}return elements.get(id)}};
 document.body=new Element('body');
 const status={Mobile:true,Account:true,Mounted:true,Root:'0',Shared:false,Base:'http://192.168.1.88:9868',Prefs:{Minutes:60,Automatic:true,Original:false,Quality:'auto',HLSCompat:false},Count:1,Runs:[],Running:false,Dirs:1,Found:1};
 const secondID='1234567890abcdef',newID='abcdef1234567890';
@@ -71,10 +71,11 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  assert.equal(document.getElementById('app').hidden,false);
  assert.equal(vm.runInContext('tab',sandbox),8);assert.equal(document.title,'发现 · 云桥');assert.equal(document.getElementById('discovery').hidden,false);assert.equal(document.getElementById('settingsHub').hidden,true);
  assert.deepEqual([...document.getElementById('nav').innerHTML.matchAll(/data-tab="(\d+)"/g)].map(m=>+m[1]),[8,9,1,3]);
+ assert.deepEqual([...document.getElementById('settingsMenu').innerHTML.matchAll(/data-setting="(\d+)"/g)].map(m=>+m[1]),[3,5,6,4,10,11,0,2]);
  assert(!html.slice(html.indexOf('<section id="resourceSearch"'),html.indexOf('<section id="accounts"')).includes('id="resourceConfig"'));
  assert(html.indexOf('id="resourceConfig"')>html.indexOf('id="searchSettings"'));assert(html.indexOf('id="adminPasswordForm"')>html.indexOf('id="securitySettings"'));
  document.getElementById('findQuery').value='首页搜索测试';await document.getElementById('findForm').onsubmit({preventDefault(){}});assert(calls.some(c=>c.route==='resources/search'&&c.body.Keyword==='首页搜索测试'));assert.equal(document.getElementById('resourceSearch').hidden,false);assert.equal(document.getElementById('settingsHub').hidden,true);
- await document.getElementById('resourceGoSettings').onclick();await flush();assert.equal(document.getElementById('searchSettings').hidden,false);assert.equal(document.title,'搜索服务 · 设置 · 云桥');document.getElementById('settingsDone').onclick();await flush();assert.equal(document.getElementById('discovery').hidden,false);
+ await document.getElementById('resourceGoSettings').onclick();await flush();assert.equal(document.getElementById('searchSettings').hidden,false);assert.equal(document.title,'搜索服务 · 设置 · 云桥');document.getElementById('brandHome').onclick();await flush();assert.equal(document.getElementById('discovery').hidden,false);document.getElementById('settingsDone').onclick();await flush();assert.equal(document.getElementById('discovery').hidden,false);
  const configured=resourceConfig;resourceConfig={URL:'',Configured:false,HasToken:false};await vm.runInContext('loadResourceConfig()',sandbox);assert.equal(document.getElementById('findSetup').hidden,false);assert.match(document.getElementById('findSetup').innerHTML,/配置搜索服务/);resourceConfig=configured;await vm.runInContext('loadResourceConfig()',sandbox);assert.equal(document.getElementById('findSetup').hidden,true);
  document.getElementById('settingsMenu').onclick({target:{closest(){return {dataset:{setting:'6'}}}}});await flush();assert.equal(document.getElementById('directorySelection').hidden,false);assert.equal(document.getElementById('settingsHub').hidden,false);
 

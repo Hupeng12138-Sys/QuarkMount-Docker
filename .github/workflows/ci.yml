@@ -24,15 +24,20 @@ jobs:
           node-version: '22'
       - name: Check Web runtime with simulated DOM and API
         run: node scripts/check-web.cjs
+      - name: Verify Web page in both offline images
+        run: node scripts/check-images.cjs
       - name: Check deployment script
         run: |
           bash -n manage.sh
           docker compose --env-file settings.example -f compose.yaml config --quiet
           docker compose --env-file settings.example -f compose.search.yaml config --quiet
       - name: Build Docker image
-        run: docker build -t quarkmount-ci:0.15.0 .
+        run: docker build -t quarkmount-ci:0.15.1 .
       - name: Verify local administrator setup in Docker
         run: |
+          expected_ui=$(sha256sum src/web/index.html | awk '{print $1}')
+          actual_ui=$(docker run --rm --network none --read-only --cap-drop ALL quarkmount-ci:0.15.1 version)
+          test "$actual_ui" = "$(printf '云桥 0.15.1\nUI %s' "$expected_ui")"
           mkdir -p /tmp/quarkmount-admin-state
-          printf '%s\n%s\n' 'ci-admin' 'CI-test-password-only#2026' | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.15.0 admin-set
-          docker run --rm --network none --read-only --cap-drop ALL --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.15.0 admin-status
+          printf '%s\n%s\n' 'ci-admin' 'CI-test-password-only#2026' | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.15.1 admin-set
+          docker run --rm --network none --read-only --cap-drop ALL --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.15.1 admin-status
