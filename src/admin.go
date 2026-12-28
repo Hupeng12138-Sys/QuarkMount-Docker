@@ -68,6 +68,9 @@ type panel struct {
 	capabilities         *capabilityReport
 	scanCancel           context.CancelFunc
 	selectionCommit      sync.Mutex
+	resourceMu           sync.Mutex
+	resourceBusy         bool
+	resourceTransport    http.RoundTripper
 }
 
 func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (*panel, error) {
@@ -372,6 +375,9 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		p.changeAdminPassword(w, r)
 		return
 	}
+	if p.resourceOperation(w, r, op) {
+		return
+	}
 	if p.manager != nil && op != "POST logout" {
 		p.manager.admin(w, r, op, cookie.Value)
 		return
@@ -474,7 +480,7 @@ func (p *panel) operation(w http.ResponseWriter, r *http.Request, op, owner stri
 		w.WriteHeader(204)
 	case "POST scan":
 		if len(p.l.selection().Folders) == 0 {
-			http.Error(w, "请先在系统设置中选择 STRM 目录", 400)
+			http.Error(w, "请先在 STRM 目录页面选择转换范围", 400)
 			return
 		}
 		p.mu.Lock()

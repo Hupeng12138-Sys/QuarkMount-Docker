@@ -96,7 +96,7 @@ load_image(){
 admin_container(){
   docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
     --security-opt no-new-privileges:true --user "$owner:65532" \
-    --volume "$base/state:/state:rw" quarkmount-local:0.10.0 "$@"
+    --volume "$base/state:/state:rw" quarkmount-local:0.11.0 "$@"
 }
 write_admin(){
   [[ -t 0 && -t 1 ]] || die "设置管理账号需要交互终端，请通过 SSH 运行 sudo bash manage.sh admin"
