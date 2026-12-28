@@ -1,4 +1,4 @@
-# 云盘桥 0.7.0
+# 云桥 0.7.0
 
 本次参考 [MuWhale（原 CineFlow）](https://github.com/beichen123-hub/muwhale/tree/91bf61e92ac805be1af7bc6aaac9cf8e487b039d) 的夸克播放处理和管理流程，在现有 Go、FUSE 和 Docker 架构上升级。
 

@@ -1,4 +1,4 @@
-# 云盘桥 0.12.0 搜索结果直接转存夸克
+# 云桥 0.12.0 搜索结果直接转存夸克
 
 在 PanSou 搜索结果旁新增“转存到夸克”，支持选择目标夸克账号、浏览分享子目录、勾选文件或文件夹、选择网盘存入目录，以及查看转存进度。无需先到夸克网页手动保存，也无需复制分享 URL。接口流程参考 [CineFlow / MuWhale 的夸克分享实现](https://github.com/beichen123-hub/cineflow/blob/main/backend/app/services/quark_service.py)，本应用自行处理账号隔离、预览授权、任务记录和 STRM 范围。
 
@@ -9,7 +9,7 @@
 3. 用 0.12.0 的程序文件覆盖原项目文件，包含 `src/`、`images/`、`scripts/`、`licenses/`、`Dockerfile`、`compose.yaml`、`manage.sh` 和隐藏配置文件。
 4. 执行 `sudo bash manage.sh up`，强制刷新浏览器，使用原管理员账号密码登录。
 
-0.10.0 / 0.11.0 的账号、PanSou 配置、已选 STRM 范围、播放设置和 STRM 文件继续保留。保留 `secrets/strm.key` 以保持原播放链接。更早版本升级后仍需按 [0.10.0 说明](UPGRADE-0.10.0.md) 为每个账号选择转换范围；从 0.8.0 或更早版本升级时还需按脚本提示设置云盘桥管理员账号密码。
+0.10.0 / 0.11.0 的账号、PanSou 配置、已选 STRM 范围、播放设置和 STRM 文件继续保留。保留 `secrets/strm.key` 以保持原播放链接。更早版本升级后仍需按 [0.10.0 说明](UPGRADE-0.10.0.md) 为每个账号选择转换范围；从 0.8.0 或更早版本升级时还需按脚本提示设置云桥管理员账号密码。
 
 可选的 PanSou 容器独立运行，本次升级无需重建它。尚未配置搜索服务时，见 [PanSou 部署说明](UPGRADE-0.11.0.md)。
 

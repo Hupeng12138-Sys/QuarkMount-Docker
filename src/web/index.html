@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>云盘桥 · 管理中心</title>
+<title>云桥 · 管理中心</title>
 <style>
 *{box-sizing:border-box} [hidden]{display:none!important} :root{--ink:#192f37;--light:#677c86;--green:#007d70;--deep:#073a40;--stroke:#e1e9e8;--bg:#f5f8f8;--soft:#e7f6f1;--aside:220px}
 body{margin:0;background:var(--bg);font:14px/1.55 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
@@ -61,16 +61,16 @@ input,select{min-width:0;border:1px solid #d6e1e0;background:#fff;border-radius:
 </defs></svg>
 <section id="login" hidden>
 <form class="auth card" id="loginform">
-<div class="hero"><svg class="scene"><use href="#land"/></svg><div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云盘桥</strong><small>QUARKMOUNT</small></div></div></div>
-<div class="loginbody"><h1>登录管理中心</h1><p class="muted">使用云盘桥管理员账号和密码登录。</p>
+<div class="hero"><svg class="scene"><use href="#land"/></svg><div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云桥</strong><small>YUNQIAO</small></div></div></div>
+<div class="loginbody"><h1>登录管理中心</h1><p class="muted">使用云桥管理员账号和密码登录。</p>
 <label for="username" style="display:block;margin-top:18px">管理账号</label><input id="username" type="text" name="username" autocomplete="username" placeholder="输入管理账号" aria-label="管理账号" maxlength="32" required><label for="password" style="display:block;margin-top:12px">密码</label><input id="password" type="password" name="password" autocomplete="current-password" placeholder="输入管理密码" aria-label="管理密码" maxlength="256" required><p id="err" class="error" hidden></p>
 <button type="submit" class="btn primary">进入管理中心</button>
 <div class="hint">首次设置或忘记密码，可在 NAS 项目目录运行<code>sudo bash manage.sh admin</code></div></div></form></section>
 <div id="app" hidden>
 <aside class="side">
-<div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云盘桥</strong><small>QUARKMOUNT</small></div></div>
+<div class="brand"><svg class="logo"><use href="#mark"/></svg><div><strong>云桥</strong><small>YUNQIAO</small></div></div>
 <nav class="nav" id="nav" aria-label="功能导航"></nav>
-<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.12.0</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
+<div class="sideend"><div class="who"><div class="avatar" data-i="user"></div><div><div class="strong">管理员</div><small>Docker · v0.12.1</small></div><button type="button" class="icon" id="logout" data-i="exit" title="退出登录" aria-label="退出登录"></button></div></div>
 </aside>
 <main><div class="wrap">
 <header class="top between"><div class="row"><h1 id="title">概览</h1><span id="demo" hidden>演示数据</span></div><div class="actions"><button id="refresh" aria-label="刷新状态" class="btn secondary" title="刷新状态"></button><button id="scan" class="btn primary">立即扫描</button></div></header>
@@ -221,7 +221,7 @@ async function videos(){
 }
 function navigate(t){
  if(t!==3)cancelQR();if(t!==7){cancelResources();closeTransfer()}tab=t;page=1;mediaReq++;clearTimeout(debounce);
- $('title').textContent=tabs[t][0];document.title=tabs[t][0]+' · 云盘桥';
+ $('title').textContent=tabs[t][0];document.title=tabs[t][0]+' · 云桥';
  $('nav').querySelectorAll('button').forEach((b,i)=>{b.classList.toggle('on',i===t);if(i===t)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
  $('overview').hidden=t!==0;$('files').hidden=t>1;$('history').hidden=t!==2;$('settings').hidden=t!==3;$('playback').hidden=t!==4;$('accounts').hidden=t!==5;$('directorySelection').hidden=t!==6;$('resourceSearch').hidden=t!==7;
  $('pager').hidden=t!==1;$('showall').hidden=t!==0;$('searchwrap').hidden=t!==1;$('listtitle').textContent=t===0?'最近更新':'全部视频';

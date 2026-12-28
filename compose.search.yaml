@@ -1,4 +1,4 @@
-# 可选的 PanSou 后端；与云盘桥主容器分开启动。
+# 可选的 PanSou 后端；与云桥主容器分开启动。
 # sudo docker compose --env-file .env -p quarkmount-search -f compose.search.yaml up -d
 services:
   pansou:

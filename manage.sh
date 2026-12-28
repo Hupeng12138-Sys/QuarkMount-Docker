@@ -96,12 +96,12 @@ load_image(){
 admin_container(){
   docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
     --security-opt no-new-privileges:true --user "$owner:65532" \
-    --volume "$base/state:/state:rw" quarkmount-local:0.12.0 "$@"
+    --volume "$base/state:/state:rw" quarkmount-local:0.12.1 "$@"
 }
 write_admin(){
   [[ -t 0 && -t 1 ]] || die "设置管理账号需要交互终端，请通过 SSH 运行 sudo bash manage.sh admin"
   local web_user first second
-  read -rp "云盘桥管理账号（默认 admin，3–32 位字母数字或 _.-）：" web_user
+  read -rp "云桥管理账号（默认 admin，3–32 位字母数字或 _.-）：" web_user
   web_user=${web_user:-admin}
   [[ "$web_user" =~ ^[a-zA-Z0-9_.-]{3,32}$ ]] || die "管理账号格式不正确"
   printf '设置管理密码（12–128 个字符，输入隐藏）：' >&2
@@ -174,7 +174,7 @@ if [[ $action == up ]]; then
   prepare
   load_image
   if [[ ! -f state/admin-auth.json ]]; then
-    echo "首次使用账号密码登录，请设置云盘桥管理员。"
+    echo "首次使用账号密码登录，请设置云桥管理员。"
     write_admin
   else
     admin_container admin-status || die "管理账号配置无效，请运行 sudo bash manage.sh admin 重置"
@@ -186,7 +186,7 @@ if [[ $action == up ]]; then
       printf '本地 STRM 媒体目录：%s/strm （后台扫描中，可通过 logs 查看进度）\n' "$base"
       web_host=$(sed -n 's/^STRM_HOST=//p' .env)
       web_port=$(sed -n 's/^STRM_PORT=//p' .env)
-      printf 'Web 管理：http://%s:%s/  请使用云盘桥管理员账号和密码登录。\n' "$web_host" "${web_port:-9868}"
+      printf 'Web 管理：http://%s:%s/  请使用云桥管理员账号和密码登录。\n' "$web_host" "${web_port:-9868}"
       exit 0
     fi
     sleep 1
