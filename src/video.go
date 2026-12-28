@@ -56,15 +56,16 @@ func videoConfig(ip, port, interval, mode string, key []byte) (VideoConfig, erro
 }
 
 type Library struct {
-	panel  *panel
-	conf   VideoConfig
-	root   string
-	drive  *Drive
-	slots  chan struct{}
-	mu     sync.RWMutex
-	videos map[string]string
-	play   playbackState
-	epoch  string
+	panel     *panel
+	conf      VideoConfig
+	root      string
+	drive     *Drive
+	slots     chan struct{}
+	mu        sync.RWMutex
+	videos    map[string]string
+	play      playbackState
+	epoch     string
+	accountID string
 }
 
 func newLibrary(d *Drive, c Config) *Library {
@@ -74,6 +75,12 @@ func (l *Library) token(id string) string {
 	mac := hmac.New(sha256.New, l.conf.Key)
 	mac.Write([]byte(l.root + "\x00" + id))
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+}
+func (l *Library) playPrefix() string {
+	if l.accountID != "" && l.accountID != "default" {
+		return "/a/" + l.accountID + "/v/"
+	}
+	return "/v/"
 }
 func isVideo(e Entry) bool {
 	if !e.File {
@@ -129,7 +136,7 @@ func (l *Library) project(list []Entry) []Entry {
 		}
 		token := l.token(v.ID)
 		l.videos[token] = v.ID
-		v.Inline = l.conf.Base + "/v/" + token + "\n"
+		v.Inline = l.conf.Base + l.playPrefix() + token + "\n"
 		v.Size = int64(len(v.Inline))
 		items[i] = v
 	}

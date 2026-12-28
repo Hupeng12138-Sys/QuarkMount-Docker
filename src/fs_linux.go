@@ -52,10 +52,16 @@ func (n *Node) Statfs(_ context.Context, out *fuse.StatfsOut) syscall.Errno {
 	return 0
 }
 func (n *Node) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut) syscall.Errno {
+	if n.d != nil && n.d.allowed != nil && !n.d.allowed() {
+		return syscall.ENOENT
+	}
 	n.attrs(&out.Attr)
 	return 0
 }
 func (n *Node) listing(ctx context.Context) ([]Entry, map[string]int, syscall.Errno) {
+	if n.d != nil && n.d.allowed != nil && !n.d.allowed() {
+		return nil, nil, syscall.ENOENT
+	}
 	if n.item.File {
 		return nil, nil, syscall.ENOTDIR
 	}
@@ -108,6 +114,9 @@ func (n *Node) Readdir(ctx context.Context) (fs.DirStream, syscall.Errno) {
 	return fs.NewListDirStream(result), 0
 }
 func (n *Node) Open(ctx context.Context, flags uint32) (fs.FileHandle, uint32, syscall.Errno) {
+	if n.d != nil && n.d.allowed != nil && !n.d.allowed() {
+		return nil, 0, syscall.ENOENT
+	}
 	if flags&(syscall.O_ACCMODE|syscall.O_TRUNC|syscall.O_APPEND) != 0 {
 		return nil, 0, syscall.EROFS
 	}
@@ -124,34 +133,26 @@ func (r *Reader) Read(ctx context.Context, dst []byte, off int64) (fuse.ReadResu
 	return fuse.ReadResultData(dst[:count]), 0
 }
 func serve(c Config) error {
-	d := newDrive(c.Cookie)
-	d.mobile = c.Mobile
-	d.video = newLibrary(d, c)
-	panel, err := newPanel(d.video, c, "/state", mounted)
+	manager, err := newAccountManager(c, "/state", "/library", "/libraries", mounted, newDrive)
 	if err != nil {
 		return err
 	}
-	d.video.panel = panel
-	panel.restart = func() { _ = panel.writeState("reload.request", []byte("reload")) }
-	trigger := make(chan struct{}, 1)
+	defer manager.close()
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGUSR1)
 	defer signal.Stop(signals)
 	go func() {
 		for range signals {
-			select {
-			case trigger <- struct{}{}:
-			default:
-			}
+			manager.scanAll()
 		}
 	}()
-	root := &Node{item: Entry{ID: c.Root}, d: d, owner: fuse.Owner{Uid: c.UID, Gid: c.GID}, shared: c.Shared}
+	root := &multiRoot{manager: manager, owner: fuse.Owner{Uid: c.UID, Gid: c.GID}, shared: c.Shared}
 	ttl := 5 * time.Second
 	srv, err := fs.Mount("/dev/fd/3", root, &fs.Options{MountOptions: fuse.MountOptions{MaxWrite: 128 << 10, DisableXAttrs: true}, AttrTimeout: &ttl, EntryTimeout: &ttl})
 	if err != nil {
 		return err
 	}
-	stop, err := d.video.start(":9868", "/library", trigger)
+	stop, err := manager.start(":9868")
 	if err != nil {
 		return err
 	}

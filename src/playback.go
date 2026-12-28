@@ -48,6 +48,8 @@ func describePlayback(e error) playbackProblem {
 	switch {
 	case e == nil:
 		return playbackProblem{Kind: "ok", Message: "已取得播放地址，最终播放仍需播放器和云端网络验证"}
+	case errors.Is(e, accountInactive):
+		p.Kind, p.Message = "inactive", accountInactive.Error()
 	case errors.Is(e, platformDenied):
 		p.Kind, p.Message = "platform", "当前平台无法取链，请导入有效 Android 手机凭据；目录可读不代表能够取链"
 	case errors.Is(e, expired):

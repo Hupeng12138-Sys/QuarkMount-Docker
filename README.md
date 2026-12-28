@@ -1,6 +1,12 @@
-# 云盘桥 Docker 版 0.7.0
+# 云盘桥 Docker 版 0.8.0
 
-将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一次运行一个挂载实例。无需安装原生 FPK 或 OpenList。
+将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一个 Docker 实例可同时管理最多 20 个夸克账号。无需安装原生 FPK 或 OpenList。
+
+## 0.8.0 多账号同时挂载
+
+新增 Web 账号管理和全局账号选择器。每个账号独立扫码登录或导入已有 Android 凭据，分别选择网盘根目录、挂载目录名、扫描设置和播放策略。新增账号挂载在 `mount/Quark/@accounts/自定义目录名/`，STRM 独立写入 `strm-accounts/账号ID/`。账号之间的凭据、播放密钥、索引、日志与缓存相互隔离。
+
+主账号继续使用原 `state/`、`strm/` 和 `/v/` 播放链接，保留旧 `mount/Quark/` 视图。新增、停用或修改账号只重载该账号，不重启其他账号。停用及移除附加账号均保留本地配置与 STRM，不删除云端文件。详见 [0.8.0 升级与多账号使用说明](UPGRADE-0.8.0.md)。
 
 ## 0.7.0 播放中心升级
 
@@ -20,7 +26,7 @@
 
 ## 网页扫码登录和配置
 
-0.6.0 支持在未登录夸克时启动管理页。部署后用独立管理密钥进入「系统设置」，点击「夸克扫码登录」，使用夸克 App 扫码并在手机上确认。二维码有效期最长两分钟，失效后可刷新，可随时取消。成功后会先验证网盘访问，再保存凭据并重新加载服务。重新加载后需再次输入管理密钥。
+0.6.0 支持在未登录夸克时启动管理页。部署后用独立管理密钥进入「系统设置」，点击「夸克扫码登录」，使用夸克 App 扫码并在手机上确认。二维码有效期最长两分钟，失效后可刷新，可随时取消。成功后先验证网盘访问，再保存所选账号的凭据，只重载该账号，管理会话保持有效。
 
 网页可以浏览网盘文件夹并选择挂载根目录、修改 STRM 播放地址、调整定时扫描和视频显示方式。根目录与播放地址保存后服务会自动重新加载，扫描设置立即生效。首次部署仍需用脚本准备 Docker 的宿主机目录、UID、FUSE 和端口映射，这些设置由 Docker 控制。
 
@@ -42,6 +48,7 @@ sudo bash manage.sh admin
 | --- | --- |
 | 概览 | 查看容器内的挂载状态、视频数量、上次扫描时间和更新数，手动发起扫描。 |
 | 视频库 | 按文件夹或视频名称搜索、分页浏览，打开 302 播放地址、复制链接、下载单个 STRM。 |
+| 账号管理 | 新增、切换、编辑、停用和移除附加账号，显示独立的挂载及 STRM 路径。 |
 | 播放中心 | 设置画质上限与 HLS 兼容，分别检测目录和取链，查看脱敏播放日志。 |
 | 扫描记录 | 查看当前进程最近 50 次任务的耗时、更新数量、跳过项和失败原因。容器重启后记录清空。 |
 | 系统设置 | 检查夸克账号连接，开关定时扫描，调整扫描间隔和挂载目录的视频显示方式。 |
@@ -59,7 +66,7 @@ sudo bash manage.sh admin
 
 播放时，播放器先读取 .strm 里的固定局域网网址。云盘桥向夸克请求当前可用的转码地址，选择可用的较高清晰度版本，以 HTTP 302 返回给播放器，由跟随跳转的一端直接向云端取流。云盘桥只处理播放地址，不中转视频分片。可选 HLS 兼容模式仅为 Hills / Yamby 获取清单并补全资源地址。如果媒体服务器开启转码或代理，实际取流端可能是媒体服务器。夸克转码画质、字幕、音轨和原文件可能不同，不保证原画或 4K。没有可用直链时返回 502，不回退至 NAS 中转。参考 [OpenList 的夸克转码说明](https://openlistteam.github.io/docs/zh/guide/drivers/quark.html) 和 [Kodi STRM 格式说明](https://kodi.wiki/view/Internet_video_and_audio_streams)。
 
-## 从 0.2.0 至 0.6.0 升级
+## 从 0.2.0 至 0.7.0 升级
 
 先在旧项目目录执行 `sudo bash manage.sh down`。确认服务已停止，再用新版项目文件覆盖同一目录下的旧版文件，包括隐藏的 .dockerignore。保留原有的 `.env`、`secrets/`、`mount/`、`strm/` 和 `state/` 目录。执行 `sudo bash manage.sh up`，缺少局域网地址时按提示填写。已有 Cookie 和播放密钥可继续使用。启动后执行 `sudo bash manage.sh admin`，按终端输出的地址打开管理中心。请尽量固定 NAS 地址，避免播放器缓存的 URL 失效。
 
@@ -116,7 +123,7 @@ Cookie 相当于登录凭据，实际权限可能超过本应用的只读范围�
 ```bash
 sudo bash manage.sh status    # 检查容器和宿主机挂载
 sudo bash manage.sh admin     # 在自己的交互终端查看管理密钥
-sudo bash manage.sh scan      # 请求立即扫描，已有扫描时排队一次
+sudo bash manage.sh scan      # 请求全部启用账号扫描，Web 扫描只作用于所选账号
 sudo bash manage.sh logs      # 最近 60 行日志
 sudo bash manage.sh cookie    # 交互更新 Cookie
 sudo bash manage.sh up        # 启动或重新创建
@@ -151,6 +158,6 @@ Compose 将专用的 `./mount` 以 rshared 绑定到容器内 `/export`，在其
 
 ## 构建和验证范围
 
-离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.7.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
+离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.8.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理与播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
 
-已验证 Docker Compose 配置、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。42 项 Windows 可运行测试通过，包含完整音视频选择、画质上限、并发取链合并、缓存、错误分类、重启索引恢复、账号隔离、凭据更新及 HLS 处理。Web 通过模拟 DOM/API 的 JavaScript 运行检查。Linux 专用测试仅完成交叉编译，新增 CI 在 Linux 执行测试、竞态检查和 Bash 语法检查；本地没有 Bash，未执行修改后脚本的语法检查。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。
+多账号迁移、凭据与目录隔离、停用、移除保留文件、独立重载及旧链接兼容均有模拟测试。已验证 Docker Compose 配置、两种 Linux 架构的交叉编译、镜像清单、镜像层、程序权限与 SHA-256。51 项 Windows 可运行测试通过，包含完整音视频选择、画质上限、并发取链合并、缓存、错误分类、重启索引恢复、账号隔离、凭据更新及 HLS 处理。Web 通过模拟 DOM/API 的 JavaScript 运行检查。Linux 专用测试仅完成交叉编译，新增 CI 在 Linux 执行测试、竞态检查和 Bash 语法检查；本地没有 Bash，未执行修改后脚本的语法检查。构建环境没有 Docker 引擎或飞牛设备，未实测 docker load、真实账号播放或 FUSE 挂载传播。请先挂载小目录试用。

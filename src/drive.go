@@ -69,6 +69,10 @@ type Drive struct {
 	lock       sync.RWMutex
 	cookie     string
 	saveCookie func(string) error
+	allowed    func() bool
+	useMu      sync.RWMutex
+	lifecycle  context.Context
+	revoke     context.CancelFunc
 	slots      chan struct{}
 }
 
@@ -91,6 +95,27 @@ func trusted(u *url.URL) bool {
 	return u.Scheme == "https" && u.User == nil && (u.Port() == "" || u.Port() == "443") && (host == "quark.cn" || strings.HasSuffix(host, ".quark.cn"))
 }
 func (d *Drive) request(ctx context.Context, method, addr string, payload []byte, span string) (*http.Response, error) {
+	d.useMu.RLock()
+	defer d.useMu.RUnlock()
+	if d.allowed != nil && !d.allowed() {
+		return nil, accountInactive
+	}
+	if d.lifecycle != nil && d.lifecycle.Err() != nil {
+		return nil, accountInactive
+	}
+	var release func()
+	if d.lifecycle != nil {
+		linked, cancel := context.WithCancel(ctx)
+		stop := context.AfterFunc(d.lifecycle, cancel)
+		ctx = linked
+		release = func() { stop(); cancel() }
+	}
+	keep := false
+	defer func() {
+		if !keep && release != nil {
+			release()
+		}
+	}()
 	req, err := http.NewRequestWithContext(ctx, method, addr, bytes.NewReader(payload))
 	if err != nil || req.URL.Scheme != "https" || req.URL.User != nil || req.URL.Hostname() == "" {
 		return nil, malformed
@@ -149,8 +174,19 @@ func (d *Drive) request(ctx context.Context, method, addr string, payload []byte
 		res.Body.Close()
 		return nil, &providerError{Status: res.StatusCode, Code: details.Code}
 	}
+	if release != nil {
+		res.Body = &accountResponseBody{ReadCloser: res.Body, release: release}
+		keep = true
+	}
 	return res, nil
 }
+
+type accountResponseBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b *accountResponseBody) Close() error { e := b.ReadCloser.Close(); b.release(); return e }
 
 type Reply struct {
 	Code     int
@@ -281,6 +317,9 @@ type Reader struct {
 }
 
 func (r *Reader) read(ctx context.Context, dst []byte, off int64) (int, error) {
+	if r.d != nil && r.d.allowed != nil && !r.d.allowed() {
+		return 0, accountInactive
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if off < 0 {

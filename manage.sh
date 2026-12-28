@@ -12,7 +12,7 @@ case "$action" in
   *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan|admin}"; exit 0;;
 esac
 [[ $EUID -eq 0 ]] || die "请使用 sudo bash manage.sh $action"
-for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key secrets/admin.key strm state .env; do
+for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key secrets/admin.key strm strm-accounts state .env; do
   [[ ! -L "$name" ]] || die "$name 不允许是符号链接"
 done
 if [[ $action == admin ]]; then
@@ -137,6 +137,12 @@ if [[ $action == up ]]; then
   fi
   [[ "$(stat -c %u strm)" == "$owner" ]] || die "请核对 strm 目录所有者和 OWNER_UID，不要复用其他媒体库"
   if grep -qx 'ACCESS=shared' .env; then chmod 0755 strm; else chmod 0700 strm; fi
+  if [[ ! -d strm-accounts ]]; then
+    mkdir -m 0700 strm-accounts
+    chown "$owner" strm-accounts
+  fi
+  [[ "$(stat -c %u strm-accounts)" == "$owner" ]] || die "请核对 strm-accounts 目录所有者和 OWNER_UID"
+  if grep -qx 'ACCESS=shared' .env; then chmod 0755 strm-accounts; else chmod 0700 strm-accounts; fi
   dc config -q
   prepare
   image="images/quarkmount-$arch.tar"

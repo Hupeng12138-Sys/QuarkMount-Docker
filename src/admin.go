@@ -43,6 +43,8 @@ type scanRecord struct {
 	Error                   string
 }
 type panel struct {
+	manager              *accountManager
+	accountID            string
 	accountMu            sync.Mutex
 	qr                   qrLogin
 	restart              func()
@@ -138,6 +140,9 @@ func (p *panel) publish(items []mediaItem, files map[string]string, skipped int)
 	p.mu.Unlock()
 }
 func friendly(e error) string {
+	if errors.Is(e, accountInactive) {
+		return accountInactive.Error()
+	}
 	var upstream *providerError
 	if errors.As(e, &upstream) {
 		return describePlayback(e).Message + fmt.Sprintf("（状态 %d，错误码 %d）", upstream.Status, upstream.Code)
@@ -239,7 +244,20 @@ func (p *panel) status() any {
 	isMobile := p.l.drive.mobile != nil
 	connected := isMobile || (p.l.drive.cookie != "" && !strings.Contains(p.l.drive.cookie, "unconfigured=1"))
 	p.l.drive.lock.RUnlock()
-	return map[string]any{"Mobile": isMobile, "Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs, "Capabilities": p.capabilities}
+	status := map[string]any{"Mobile": isMobile, "Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs, "Capabilities": p.capabilities, "PlayPrefix": p.l.playPrefix(), "Enabled": true, "MountPath": "mount/Quark", "STRMPath": "strm/", "AccountID": "default", "AccountName": "主账号"}
+	if p.manager != nil {
+		if entry := p.manager.get(p.accountID); entry != nil {
+			status["Enabled"] = entry.meta.Enabled
+			status["Mounted"] = mounted && e == nil && entry.meta.Enabled
+			status["MountPath"] = "mount/Quark/" + accountNamespace + "/" + entry.meta.Mount
+			status["AccountID"] = entry.meta.ID
+			status["AccountName"] = entry.meta.Name
+			if entry.meta.ID != "default" {
+				status["STRMPath"] = "strm-accounts/" + entry.meta.ID
+			}
+		}
+	}
+	return status
 }
 func (p *panel) page(q string, page, size int) any {
 	p.mu.RLock()
@@ -346,6 +364,13 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "登录已过期", 401)
 		return
 	}
+	if p.manager != nil && op != "POST logout" {
+		p.manager.admin(w, r, op, cookie.Value)
+		return
+	}
+	p.operation(w, r, op, cookie.Value)
+}
+func (p *panel) operation(w http.ResponseWriter, r *http.Request, op, owner string) {
 	switch op {
 	case "POST capabilities":
 		p.checkCapabilities(w, r)
@@ -379,12 +404,12 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST account/mobile/clear":
 		p.clearMobile(w, r)
 	case "POST account/qr", "POST account/poll", "POST account/cancel":
-		p.account(w, r, op, cookie.Value)
+		p.account(w, r, op, owner)
 	case "POST runtime":
 		p.runtime(w, r)
 	case "POST logout":
 		p.mu.Lock()
-		delete(p.sessions, cookie.Value)
+		delete(p.sessions, owner)
 		p.mu.Unlock()
 		http.SetCookie(w, &http.Cookie{Name: sessionName, Path: adminPath, MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteStrictMode})
 		w.WriteHeader(204)

@@ -210,7 +210,16 @@ func (p *panel) runtime(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "请填写包含端口的 NAS 私有 IPv4 HTTP 地址", 400)
 		return
 	}
-	if s.Root != p.l.root {
+	canVerify := p.l.drive.mobile != nil
+	p.l.drive.lock.RLock()
+	canVerify = canVerify || !strings.Contains(p.l.drive.cookie, "unconfigured=1")
+	p.l.drive.lock.RUnlock()
+	if p.manager != nil {
+		if e := p.manager.get(p.accountID); e != nil && !e.meta.Enabled {
+			canVerify = false
+		}
+	}
+	if s.Root != p.l.root && canVerify {
 		if _, e = p.l.drive.list(r.Context(), s.Root, true); e != nil {
 			http.Error(w, "无法访问此目录，请先登录夸克并核对目录 ID", 400)
 			return

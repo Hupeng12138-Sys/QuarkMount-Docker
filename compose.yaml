@@ -1,6 +1,6 @@
 services:
   quarkmount:
-    image: quarkmount-local:0.7.0
+    image: quarkmount-local:0.8.0
     ports:
       - "${STRM_HOST:?请输入 NAS 局域网 IP}:${STRM_PORT:-9868}:9868/tcp"
     pull_policy: never
@@ -38,6 +38,11 @@ services:
       - type: bind
         source: ./strm
         target: /library
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./strm-accounts
+        target: /libraries
         bind:
           create_host_path: false
       - type: bind

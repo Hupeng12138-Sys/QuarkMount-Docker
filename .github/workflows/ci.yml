@@ -27,4 +27,4 @@ jobs:
       - name: Check deployment script
         run: bash -n manage.sh
       - name: Build Docker image
-        run: docker build -t quarkmount-ci:0.7.0 .
+        run: docker build -t quarkmount-ci:0.8.0 .
