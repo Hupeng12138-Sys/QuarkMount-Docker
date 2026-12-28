@@ -71,6 +71,8 @@ type panel struct {
 	resourceMu           sync.Mutex
 	resourceBusy         bool
 	resourceTransport    http.RoundTripper
+	shareMu              sync.Mutex
+	transfers            *transferStore
 }
 
 func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (*panel, error) {
@@ -385,6 +387,9 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.operation(w, r, op, cookie.Value)
 }
 func (p *panel) operation(w http.ResponseWriter, r *http.Request, op, owner string) {
+	if p.transferOperation(w, r, op, owner) {
+		return
+	}
 	switch op {
 	case "GET selection":
 		sendJSON(w, 200, p.selectionStatus())

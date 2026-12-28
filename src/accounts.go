@@ -53,6 +53,8 @@ type accountManager struct {
 	ctx                               context.Context
 	cancel                            context.CancelFunc
 	running, closed                   bool
+	transferMu                        sync.Mutex
+	transfers                         map[string]*transferStore
 }
 
 func validAccountID(id string) bool {
@@ -540,6 +542,9 @@ func (m *accountManager) removeAccount(w http.ResponseWriter, r *http.Request) {
 	m.registry = reg
 	delete(m.entries, req.ID)
 	m.mu.Unlock()
+	m.transferMu.Lock()
+	delete(m.transfers, req.ID)
+	m.transferMu.Unlock()
 	w.WriteHeader(204)
 }
 func (m *accountManager) mountedAccounts() []*accountRuntime {

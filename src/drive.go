@@ -198,11 +198,14 @@ type Reply struct {
 }
 
 func (d *Drive) call(ctx context.Context, action string, q url.Values, b []byte, dst any) (*int, error) {
+	return d.cloudCall(ctx, "file/"+action, q, b, dst)
+}
+func (d *Drive) cloudCall(ctx context.Context, route string, q url.Values, b []byte, dst any) (*int, error) {
 	q.Set("pr", "ucpro")
 	q.Set("fr", "pc")
-	endpoint := api
+	endpoint := strings.TrimSuffix(api, "file/")
 	if d.mobile != nil {
-		endpoint = mobileAPI
+		endpoint = strings.TrimSuffix(mobileAPI, "file/")
 		for k, v := range d.mobile.Params {
 			q[k] = append([]string(nil), v...)
 		}
@@ -213,7 +216,7 @@ func (d *Drive) call(ctx context.Context, action string, q url.Values, b []byte,
 	}
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	r, err := d.request(ctx, method, endpoint+action+"?"+q.Encode(), b, "")
+	r, err := d.request(ctx, method, endpoint+route+"?"+q.Encode(), b, "")
 	if err != nil {
 		return nil, err
 	}

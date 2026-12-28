@@ -30,9 +30,9 @@ jobs:
           docker compose --env-file settings.example -f compose.yaml config --quiet
           docker compose --env-file settings.example -f compose.search.yaml config --quiet
       - name: Build Docker image
-        run: docker build -t quarkmount-ci:0.11.0 .
+        run: docker build -t quarkmount-ci:0.12.0 .
       - name: Verify local administrator setup in Docker
         run: |
           mkdir -p /tmp/quarkmount-admin-state
-          printf '%s\n%s\n' 'ci-admin' 'CI-test-password-only#2026' | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.11.0 admin-set
-          docker run --rm --network none --read-only --cap-drop ALL --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.11.0 admin-status
+          printf '%s\n%s\n' 'ci-admin' 'CI-test-password-only#2026' | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges:true --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.12.0 admin-set
+          docker run --rm --network none --read-only --cap-drop ALL --user "$(id -u):$(id -g)" --volume /tmp/quarkmount-admin-state:/state:rw quarkmount-ci:0.12.0 admin-status
