@@ -1,6 +1,12 @@
-# 云桥 Docker 版 0.12.1
+# 云桥 Docker 版 0.13.0
 
 将自己的夸克网盘只读挂载到飞牛，并在本地生成可供媒体库扫描的 STRM 文件。非官方个人测试版，一个 Docker 实例可同时管理最多 20 个夸克账号。无需安装原生 FPK 或 OpenList。
+
+## 0.13.0 影视发现海报墙
+
+新增 Web“影视发现”，参考 CineFlow / MuWhale 展示豆瓣影视海报、片名、年份和评分，支持热门电影、正在上映、各地区剧集、动漫、综艺及年份筛选。点击影片查看基础信息，再一键搜索夸克资源，衔接现有多账号转存与 STRM 扫描。无需额外填写 TMDB Key。
+
+榜单与图片由 NAS 读取并缓存，图片接口需要管理员会话，固定校验豆瓣图片来源。暂无评分、年份或海报时显示占位信息；上游服务不可用时不影响原有挂载和播放。详见 [0.13.0 升级与影视发现说明](UPGRADE-0.13.0.md)。
 
 ## 0.12.1 项目更名为云桥
 
@@ -74,6 +80,7 @@ sudo bash manage.sh admin
 
 | 页面 | 可用功能 |
 | --- | --- |
+| 影视发现 | 豆瓣影视海报墙、分类及年份筛选、基础信息、影片一键搜索夸克资源。 |
 | 概览 | 查看容器内的挂载状态、视频数量、上次扫描时间和更新数，手动发起扫描。 |
 | 视频库 | 按文件夹或视频名称搜索、分页浏览，打开 302 播放地址、复制链接、下载单个 STRM。 |
 | STRM 目录 | 为当前账号多选转换目录、浏览上下级路径，保存后仅扫描选中的子树；清空选择可暂停。 |
@@ -188,6 +195,6 @@ Compose 将专用的 `./mount` 以 rshared 绑定到容器内 `/export`，在其
 
 ## 构建和验证范围
 
-离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.12.1 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理账号、播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
+离线包带有 src 目录、Dockerfile 和依赖许可。网页位于 `src/web/index.html`，由 Go 编译时嵌入，不依赖外部字体、CDN 或 Node 服务。可选源码构建命令为 `docker build -t quarkmount-local:0.13.0 .`，需要联网下载基础镜像和 Go 依赖。自行构建后直接用 `docker compose -p quarkmount up -d`，需先准备好配置、管理账号、播放密钥、state、输出目录和共享目录。manage.sh up 每次都会导入发布包内镜像。
 
-本地通过 91 项 Windows 可运行测试及 Web 模拟 DOM/API 流程检查，覆盖多账号、目录选择、外部搜索、分享转存与进度、重复提交防护、凭据隔离、播放及 HLS 等功能。已验证两份 Compose 配置、两种 Linux 架构交叉编译、镜像清单与层、程序权限和 SHA-256。GitHub CI 执行 Linux 竞态检测、vet、ARM64 构建、Bash 语法、Docker 构建及非 root 管理员初始化。本地没有 Docker 引擎或飞牛设备，尚未实测 docker load、真实夸克分享转存和播放、内核 FUSE 挂载传播，请先选择少量内容验证。
+本地通过 101 项 Windows 可运行测试及 Web 模拟 DOM/API 流程检查，覆盖多账号、目录选择、外部搜索、分享转存与进度、重复提交防护、凭据隔离、播放及 HLS 等功能。已验证两份 Compose 配置、两种 Linux 架构交叉编译、镜像清单与层、程序权限和 SHA-256。GitHub CI 执行 Linux 竞态检测、vet、ARM64 构建、Bash 语法、Docker 构建及非 root 管理员初始化。本地没有 Docker 引擎或飞牛设备，尚未实测 docker load、真实夸克分享转存和播放、内核 FUSE 挂载传播，请先选择少量内容验证。

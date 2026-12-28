@@ -73,6 +73,8 @@ type panel struct {
 	resourceTransport    http.RoundTripper
 	shareMu              sync.Mutex
 	transfers            *transferStore
+	discoveryMu          sync.Mutex
+	discovery            *discoveryState
 }
 
 func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (*panel, error) {
@@ -333,13 +335,14 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if r.URL.Path == "/" && r.Method == "GET" {
 		nonce := randomHex()
-		w.Header().Set("Content-Security-Policy", fmt.Sprintf("default-src 'none'; script-src 'nonce-%s'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", nonce))
+		w.Header().Set("Content-Security-Policy", fmt.Sprintf("default-src 'none'; script-src 'nonce-%s'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", nonce))
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		io.WriteString(w, strings.ReplaceAll(dashboard, "__NONCE__", nonce))
 		return
 	}
 	// Require an explicit same-origin request. No cross-origin grants.
-	if r.Header.Get("X-QuarkMount") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+	poster := r.Method == "GET" && r.URL.Path == adminPath+"discover/poster"
+	if !poster && r.Header.Get("X-QuarkMount") != "1" || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		http.Error(w, "拒绝跨站请求", 403)
 		return
 	}
@@ -378,6 +381,9 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if p.resourceOperation(w, r, op) {
+		return
+	}
+	if p.discoverOperation(w, r, op) {
 		return
 	}
 	if p.manager != nil && op != "POST logout" {
