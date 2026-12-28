@@ -236,7 +236,7 @@ func TestCapabilitiesSeparateDirectoryAndPlayback(t *testing.T) {
 	do := webClient(t, p)
 	do("POST", adminPath+"capabilities", "{}", 401)
 	do("GET", adminPath+"playback/logs", "", 401)
-	do("POST", adminPath+"login", `{"Key":"`+c.AdminKey+`"}`, 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	var result capabilityReport
 	b := do("POST", adminPath+"capabilities", "{}", 200)
 	if e := json.Unmarshal([]byte(b), &result); e != nil {

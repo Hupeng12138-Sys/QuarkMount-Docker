@@ -43,7 +43,7 @@ func TestQRLoginLifecycle(t *testing.T) {
 	})
 	do := webClient(t, p)
 	do("POST", adminPath+"account/qr", "{}", 401)
-	do("POST", adminPath+"login", `{"Key":"`+c.AdminKey+`"}`, 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	start := do("POST", adminPath+"account/qr", "{}", 200)
 	if !strings.Contains(start, "data:image/png;base64,") || strings.Contains(start, "fixture-qr") {
 		t.Fatal("QR response")
@@ -51,7 +51,7 @@ func TestQRLoginLifecycle(t *testing.T) {
 	do("POST", adminPath+"account/qr", "{}", 429)
 	// A different administrator cannot poll another session's challenge.
 	other := webClient(t, p)
-	other("POST", adminPath+"login", `{"Key":"`+c.AdminKey+`"}`, 204)
+	other("POST", adminPath+"login", testLogin(c), 204)
 	if !strings.Contains(other("POST", adminPath+"account/poll", "{}", 200), "expired") {
 		t.Fatal("challenge not isolated")
 	}
@@ -91,7 +91,7 @@ func TestQRRejectedAccountPreservesCredentials(t *testing.T) {
 		return reply(200, `{}`)
 	})
 	do := webClient(t, p)
-	do("POST", adminPath+"login", `{"Key":"`+c.AdminKey+`"}`, 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	for id := range p.sessions {
 		p.qr.owner = id
 	}
@@ -106,7 +106,7 @@ func TestRuntimeConfig(t *testing.T) {
 	p, c := webFixture(t)
 	do := webClient(t, p)
 	do("POST", adminPath+"runtime", `{}`, 401)
-	do("POST", adminPath+"login", `{"Key":"`+c.AdminKey+`"}`, 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	for _, base := range []string{"https://192.168.1.7:9868", "http://example.com:9868", "http://127.0.0.1:9868", "http://u:p@192.168.1.7:9868", "http://192.168.1.7:9868/x"} {
 		b, _ := json.Marshal(runtimeSettings{Root: "0", Base: base})
 		do("POST", adminPath+"runtime", string(b), 400)

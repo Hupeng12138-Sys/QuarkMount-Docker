@@ -20,8 +20,10 @@ func managerFixture(t *testing.T) *accountManager {
 	if e != nil {
 		t.Fatal(e)
 	}
-	c := Config{Root: "root", Cookie: "session=primary; __puus=old", AdminKey: randomHex()[:48], Video: v, UID: 1000}
+	c := Config{Root: "root", Cookie: "session=primary; __puus=old", Video: v, UID: 1000}
 	state, out, extra := t.TempDir(), t.TempDir(), t.TempDir()
+	fixtureAdmin(t, state)
+	c.AuthFolder = state
 	factory := func(cookie string) *Drive {
 		d := newDrive(cookie)
 		d.client.Transport = transport(func(r *http.Request) *http.Response {
@@ -72,7 +74,7 @@ func managerClient(t *testing.T, m *accountManager) func(string, string, any, st
 func loginManager(t *testing.T, m *accountManager) func(string, string, any, string, int) string {
 	t.Helper()
 	do := managerClient(t, m)
-	do("POST", adminPath+"login", map[string]string{"Key": m.base.AdminKey}, "", 204)
+	do("POST", adminPath+"login", testLoginData(m.base), "", 204)
 	return do
 }
 func createManagedAccount(t *testing.T, do func(string, string, any, string, int) string, name, mount string) accountMeta {
@@ -89,7 +91,7 @@ func TestMultiAccountAuthAndManagement(t *testing.T) {
 	do := managerClient(t, m)
 	do("GET", adminPath+"accounts", nil, "", 401)
 	do("POST", adminPath+"accounts/create", map[string]string{"Name": "a", "Mount": "a"}, "", 401)
-	do("POST", adminPath+"login", map[string]string{"Key": m.base.AdminKey}, "", 204)
+	do("POST", adminPath+"login", testLoginData(m.base), "", 204)
 	a := createManagedAccount(t, do, "第二账号", "家庭影视")
 	if a.ID == "default" || !validAccountID(a.ID) {
 		t.Fatal(a)
@@ -346,7 +348,7 @@ func TestSingleAccountUpgradePreservesCredentialsAndSTRM(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	base := Config{Root: legacy.l.root, Cookie: legacy.l.drive.cookie, AdminKey: c.AdminKey, Video: legacy.l.conf, UID: 1000}
+	base := Config{Root: legacy.l.root, Cookie: legacy.l.drive.cookie, AuthFolder: c.AuthFolder, Video: legacy.l.conf, UID: 1000}
 	factory := func(cookie string) *Drive {
 		d := newDrive(cookie)
 		d.client.Transport = legacy.l.drive.client.Transport

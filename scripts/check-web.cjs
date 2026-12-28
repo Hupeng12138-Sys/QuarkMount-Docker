@@ -19,7 +19,9 @@ const item={Name:'测试.mp4',Path:'测试.strm',Token:'fixture-token',Size:1,Up
 const cap={At:Date.now(),Mobile:true,Directory:{State:'ok',Message:'目录可读'},Playback:{State:'error',Code:14018,Message:'需更新手机凭据'}};
 const calls=[];
 const fetch=async(url,opt)=>{const route=url.slice('/api/admin/'.length),body=opt.body&&JSON.parse(opt.body);const account=opt.headers['X-QuarkMount-Account']||'default';calls.push({route,body,account});let data=null,code=200;
- if(route==='accounts')data=accountList;
+ if(route==='login'||route==='auth/password')code=204;
+ else if(route==='auth/profile')data={Username:'admin'};
+ else if(route==='accounts')data=accountList;
  else if(route==='status'){const meta=accountList.find(a=>a.ID===account);data={...profiles[account],...meta,AccountID:account,AccountName:meta.Name,PlayPrefix:account==='default'?'/v/':'/a/'+account+'/v/'};}
  else if(route==='accounts/create'){const a={...body,ID:newID,Enabled:true,MountPath:'mount/Quark/@accounts/'+body.Mount,STRMPath:'strm-accounts/'+newID,Root:'0',Account:false};accountList.push(a);profiles[newID]=structuredClone(status);data=a;code=201}
  else if(route==='accounts/save'){Object.assign(accountList.find(a=>a.ID===body.ID),body);code=204}
@@ -61,5 +63,7 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  document.getElementById('newAccountName').value='新增账号';document.getElementById('newAccountMount').value='新增目录';await document.getElementById('accountCreate').onsubmit({preventDefault(){}});assert.equal(document.getElementById('accountSelect').value,newID);
  document.getElementById('accountEditID').value=newID;document.getElementById('editAccountName').value='已修改';document.getElementById('editAccountMount').value='独立目录';document.getElementById('editAccountEnabled').checked=false;await document.getElementById('accountEdit').onsubmit({preventDefault(){}});assert.equal(accountList[2].Enabled,false);
  await document.getElementById('accountRows').onclick({target:{closest(){return {dataset:{account:'2',action:'remove'}}}}});assert.equal(accountList.length,2);assert.equal(document.getElementById('accountSelect').value,'default');
- console.log('Web runtime smoke passed: multi-account create/select/edit/disable/remove, isolated headers and playback links; navigation, logs, separate checks, quality/HLS settings, per-video checks, scan settings preserve playback policy');
+ document.getElementById('username').value='admin';document.getElementById('password').value='UI-test-password#2026';await document.getElementById('loginform').onsubmit({preventDefault(){},currentTarget:document.getElementById('loginform')});assert(calls.some(c=>c.route==='login'&&c.body.Username==='admin'&&c.body.Password==='UI-test-password#2026'&&!Object.hasOwn(c.body,'Key')));assert.equal(document.getElementById('password').value,'');
+ await vm.runInContext('navigate(3)',sandbox);await flush();document.getElementById('adminUsername').value='owner';document.getElementById('currentAdminPassword').value='UI-test-password#2026';document.getElementById('newAdminPassword').value='UI-next-password#2026';document.getElementById('confirmAdminPassword').value='UI-next-password#2026';await document.getElementById('adminPasswordForm').onsubmit({preventDefault(){}});assert.equal(document.getElementById('app').hidden,true);assert.equal(document.getElementById('currentAdminPassword').value,'');assert.equal(document.getElementById('newAdminPassword').value,'');assert(calls.some(c=>c.route==='auth/password'&&c.body.Username==='owner'));
+ console.log('Web runtime smoke passed: username/password login, password update and clearing sensitive fields;  multi-account create/select/edit/disable/remove, isolated headers and playback links; navigation, logs, separate checks, quality/HLS settings, per-video checks, scan settings preserve playback policy');
 })().catch(e=>{console.error(e);process.exitCode=1});

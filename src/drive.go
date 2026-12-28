@@ -28,7 +28,7 @@ var network = errors.New("无法连接夸克服务，请检查网络、DNS 和�
 
 type Config struct {
 	Mobile       *mobileAccount
-	AdminKey     string
+	AuthFolder   string
 	Video        VideoConfig
 	Root, Cookie string
 	UID, GID     uint32

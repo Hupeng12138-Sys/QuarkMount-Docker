@@ -12,16 +12,9 @@ case "$action" in
   *) echo "用法：sudo bash manage.sh {up|cookie|prepare|status|logs|down|release|scan|admin}"; exit 0;;
 esac
 [[ $EUID -eq 0 ]] || die "请使用 sudo bash manage.sh $action"
-for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key secrets/admin.key strm strm-accounts state .env; do
+for name in mount mount/Quark secrets secrets/cookie.txt secrets/strm.key strm strm-accounts state .env; do
   [[ ! -L "$name" ]] || die "$name 不允许是符号链接"
 done
-if [[ $action == admin ]]; then
-  [[ -f secrets/admin.key && -t 1 ]] || die "请先运行 up，然后在交互终端中查看密钥"
-  printf 'Web 管理密钥（请勿分享）：'
-  cat secrets/admin.key
-  printf '\n'
-  exit 0
-fi
 case "$(uname -m)" in
   x86_64|amd64) arch=amd64;;
   aarch64|arm64) arch=arm64;;
@@ -94,6 +87,45 @@ if [[ $action == prepare ]]; then prepare; echo "专用目录已就绪"; exit 0;
 docker compose version >/dev/null || die "需要 Docker Compose v2 或更高版本"
 dc(){ docker compose --project-name quarkmount --env-file .env -f compose.yaml "$@"; }
 unset OWNER_UID ACCESS QUARK_ROOT STRM_HOST STRM_PORT VIDEO_MODE STRM_INTERVAL
+load_image(){
+  local image="images/quarkmount-$arch.tar"
+  [[ -f "$image" ]] || die "缺少离线镜像 $image"
+  (cd images && sha256sum -c "quarkmount-$arch.sha256")
+  docker load -i "$image"
+}
+admin_container(){
+  docker run --rm -i --pull never --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges:true --user "$owner:65532" \
+    --volume "$base/state:/state:rw" quarkmount-local:0.9.0 "$@"
+}
+write_admin(){
+  [[ -t 0 && -t 1 ]] || die "设置管理账号需要交互终端，请通过 SSH 运行 sudo bash manage.sh admin"
+  local web_user first second
+  read -rp "云盘桥管理账号（默认 admin，3–32 位字母数字或 _.-）：" web_user
+  web_user=${web_user:-admin}
+  [[ "$web_user" =~ ^[a-zA-Z0-9_.-]{3,32}$ ]] || die "管理账号格式不正确"
+  printf '设置管理密码（12–128 个字符，输入隐藏）：' >&2
+  IFS= read -rs first || die "未读取管理密码"
+  echo >&2
+  printf '再次输入管理密码：' >&2
+  IFS= read -rs second || die "未读取确认密码"
+  echo >&2
+  [[ "$first" == "$second" ]] || die "两次输入的密码不一致"
+  if ! printf '%s\n%s\n' "$web_user" "$first" | admin_container admin-set; then
+    unset first second
+    die "管理账号保存失败，请检查密码长度和 state 权限"
+  fi
+  unset first second
+  echo "管理账号密码已更新，请在网页使用新账号密码登录。"
+}
+if [[ $action == admin ]]; then
+  [[ -f .env && -d state ]] || die "请先运行 up 初始化部署目录"
+  owner=$(sed -n 's/^OWNER_UID=//p' .env)
+  [[ "$owner" =~ ^[1-9][0-9]*$ && "$(stat -c %u state)" == "$owner" ]] || die "请检查 OWNER_UID 和 state 所有者"
+  load_image
+  write_admin
+  exit 0
+fi
 if [[ $action == up ]]; then
   if [[ ! -f .env ]]; then
     owner=${SUDO_UID:-0}
@@ -120,11 +152,6 @@ if [[ $action == up ]]; then
   fi
   [[ -f secrets/strm.key && $(wc -c <secrets/strm.key) -eq 32 ]] || die "播放密钥长度不正确"
   chmod 600 secrets/strm.key
-  if [[ ! -e secrets/admin.key ]]; then
-    od -An -N24 -tx1 /dev/urandom | tr -d '[:space:]' >secrets/admin.key
-  fi
-  [[ -f secrets/admin.key && $(wc -c <secrets/admin.key) -eq 48 ]] || die "管理密钥长度不正确"
-  chmod 600 secrets/admin.key
   if [[ ! -d state ]]; then
     mkdir -m 0700 state
     chown "$owner" state
@@ -145,10 +172,13 @@ if [[ $action == up ]]; then
   if grep -qx 'ACCESS=shared' .env; then chmod 0755 strm-accounts; else chmod 0700 strm-accounts; fi
   dc config -q
   prepare
-  image="images/quarkmount-$arch.tar"
-  [[ -f "$image" ]] || die "缺少离线镜像 $image"
-  (cd images && sha256sum -c "quarkmount-$arch.sha256")
-  docker load -i "$image"
+  load_image
+  if [[ ! -f state/admin-auth.json ]]; then
+    echo "首次使用账号密码登录，请设置云盘桥管理员。"
+    write_admin
+  else
+    admin_container admin-status || die "管理账号配置无效，请运行 sudo bash manage.sh admin 重置"
+  fi
   dc up -d --force-recreate --pull never
   for ((i=0; i<42; i++)); do
     if ours && dc exec -T quarkmount /quarkmount health >/dev/null 2>&1; then
@@ -156,7 +186,7 @@ if [[ $action == up ]]; then
       printf '本地 STRM 媒体目录：%s/strm （后台扫描中，可通过 logs 查看进度）\n' "$base"
       web_host=$(sed -n 's/^STRM_HOST=//p' .env)
       web_port=$(sed -n 's/^STRM_PORT=//p' .env)
-      printf 'Web 管理：http://%s:%s/  运行 sudo bash manage.sh admin 查看管理密钥。\n' "$web_host" "${web_port:-9868}"
+      printf 'Web 管理：http://%s:%s/  请使用云盘桥管理员账号和密码登录。\n' "$web_host" "${web_port:-9868}"
       exit 0
     fi
     sleep 1

@@ -50,7 +50,7 @@ func TestMobileWebImport(t *testing.T) {
 	do := webClient(t, p)
 	b, _ := json.Marshal(map[string]string{"URL": mobileFixture})
 	do("POST", adminPath+"account/mobile", string(b), 401)
-	do("POST", adminPath+"login", `{"Key":"`+c.AdminKey+`"}`, 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	do("POST", adminPath+"account/mobile", string(b), 204)
 	a, e := loadMobile(p.folder)
 	if e != nil || !a.valid() {

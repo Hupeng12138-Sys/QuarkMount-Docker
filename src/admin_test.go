@@ -30,8 +30,10 @@ func webFixture(t *testing.T) (*panel, Config) {
 		return reply(200, string(data))
 	})
 	l := fixture(t, d)
-	c := Config{AdminKey: randomHex()[:48]}
-	p, e := newPanel(l, c, t.TempDir(), func() (bool, error) { return true, nil })
+	folder := t.TempDir()
+	fixtureAdmin(t, folder)
+	c := Config{AuthFolder: folder}
+	p, e := newPanel(l, c, folder, func() (bool, error) { return true, nil })
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -59,7 +61,7 @@ func webClient(t *testing.T, p *panel) func(string, string, string, int) string 
 		if resp.StatusCode != want {
 			t.Fatal(method, path, resp.StatusCode, want)
 		}
-		if strings.Contains(s, p.key) || strings.Contains(s, "session=private") {
+		if strings.Contains(s, testAdminPassword) || strings.Contains(s, "session=private") {
 			t.Fatal("sensitive data in response")
 		}
 		if path == "/" && (strings.Contains(s, "__NONCE__") || !strings.Contains(resp.Header.Get("Content-Security-Policy"), "frame-ancestors 'none'") || !strings.Contains(s, "管理中心")) {
@@ -85,8 +87,8 @@ func TestWebAuth(t *testing.T) {
 	for _, path := range []string{"status", "videos", "settings", "scan", "check"} {
 		do("GET", adminPath+path, "", 401)
 	}
-	do("POST", adminPath+"login", "{\"Key\":\"wrong\"}", 401)
-	do("POST", adminPath+"login", "{\"Key\":\""+c.AdminKey+"\"}", 204)
+	do("POST", adminPath+"login", `{"Username":"admin","Password":"wrong"}`, 401)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	do("GET", adminPath+"status", "", 200)
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest("POST", adminPath+"scan", strings.NewReader("{}"))
@@ -100,7 +102,7 @@ func TestWebAuth(t *testing.T) {
 func TestWebSettingsPersistence(t *testing.T) {
 	p, c := webFixture(t)
 	do := webClient(t, p)
-	do("POST", adminPath+"login", "{\"Key\":\""+c.AdminKey+"\"}", 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	do("POST", adminPath+"settings", "{\"Minutes\":0}", 400)
 	do("POST", adminPath+"settings", "{\"Minutes\":10,\"Cookie\":\"x\"}", 400)
 	do("POST", adminPath+"settings", "{\"Minutes\":30,\"Automatic\":false,\"Original\":true}", 204)
@@ -116,7 +118,7 @@ func TestWebScanAndPlayback(t *testing.T) {
 	p, c := webFixture(t)
 	do := webClient(t, p)
 	dir := t.TempDir()
-	do("POST", adminPath+"login", "{\"Key\":\""+c.AdminKey+"\"}", 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	do("POST", adminPath+"check", "{}", 204)
 	do("POST", adminPath+"scan", "{}", 204)
 	do("POST", adminPath+"scan", "{}", 409)
@@ -177,7 +179,7 @@ func TestWebConnectionError(t *testing.T) {
 	p.l.drive = mock(func(*http.Request) *http.Response { return reply(401, "credential rejected") })
 	p.scan(t.Context(), t.TempDir())
 	do := webClient(t, p)
-	do("POST", adminPath+"login", "{\"Key\":\""+c.AdminKey+"\"}", 204)
+	do("POST", adminPath+"login", testLogin(c), 204)
 	if !strings.Contains(do("GET", adminPath+"status", "", 200), "夸克拒绝访问") {
 		t.Fatal("error not displayed")
 	}

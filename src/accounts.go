@@ -96,6 +96,7 @@ func validateRegistry(r accountRegistry) error {
 	return nil
 }
 func newAccountManager(c Config, state, primaryOutput, extraOutput string, mounted func() (bool, error), factory func(string) *Drive) (*accountManager, error) {
+	c.AuthFolder = state
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &accountManager{base: c, state: state, primaryOutput: primaryOutput, extraOutput: extraOutput, mounted: mounted, makeDrive: factory, entries: map[string]*accountRuntime{}, ctx: ctx, cancel: cancel}
 	m.registry = accountRegistry{Version: 1, Accounts: []accountMeta{{ID: "default", Name: "主账号", Mount: "主账号", Enabled: true}}}

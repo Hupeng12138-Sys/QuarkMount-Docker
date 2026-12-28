@@ -125,11 +125,7 @@ func supervise(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	admin, err := os.ReadFile("/secrets/admin.key")
-	if err != nil || len(admin) != 48 {
-		return errors.New("管理密钥无效，请运行 manage.sh up 初始化")
-	}
-	c.AdminKey = string(admin)
+	c.AuthFolder = "/state"
 	key, err := os.ReadFile("/secrets/strm.key")
 	if err != nil {
 		return errors.New("请用 manage.sh up 初始化播放密钥")
@@ -237,6 +233,11 @@ func run() error {
 		return errors.New("参数错误")
 	}
 	switch os.Args[1] {
+	case "admin-set":
+		return setAdminFromReader("/state", os.Stdin)
+	case "admin-status":
+		_, e := loadAdminCredentials("/state")
+		return e
 	case "health":
 		return health()
 	case "worker":

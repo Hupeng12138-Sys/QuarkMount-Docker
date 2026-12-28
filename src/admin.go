@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"crypto/subtle"
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
@@ -50,10 +49,10 @@ type panel struct {
 	restart              func()
 	mu                   sync.RWMutex
 	l                    *Library
-	key, folder          string
+	authFolder, folder   string
 	shared               bool
 	mounted              func() (bool, error)
-	sessions             map[string]time.Time
+	sessions             map[string]webSession
 	attempts             int
 	window               time.Time
 	trigger, reset       chan struct{}
@@ -68,10 +67,11 @@ type panel struct {
 }
 
 func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (*panel, error) {
-	if _, e := hex.DecodeString(c.AdminKey); e != nil || len(c.AdminKey) != 48 {
-		return nil, errors.New("管理密钥格式错误")
+	authFolder := c.AuthFolder
+	if authFolder == "" {
+		authFolder = folder
 	}
-	p := &panel{l: l, key: c.AdminKey, folder: folder, shared: c.Shared, mounted: mount, sessions: map[string]time.Time{}, trigger: make(chan struct{}, 1), reset: make(chan struct{}, 1),
+	p := &panel{l: l, authFolder: authFolder, folder: folder, shared: c.Shared, mounted: mount, sessions: map[string]webSession{}, trigger: make(chan struct{}, 1), reset: make(chan struct{}, 1),
 		prefs: preferences{Minutes: l.conf.Minutes, Automatic: true, Original: l.conf.Original}}
 	dir, e := os.OpenRoot(folder)
 	if e != nil {
@@ -294,44 +294,6 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	d.DisallowUnknownFields()
 	return d.Decode(v) == nil && d.Decode(&struct{}{}) == io.EOF
 }
-func (p *panel) login(w http.ResponseWriter, r *http.Request) {
-	var req struct{ Key string }
-	if !readJSON(w, r, &req) {
-		http.Error(w, "请求无效", 400)
-		return
-	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	now := time.Now()
-	if now.After(p.window) {
-		p.window = now.Add(time.Minute)
-		p.attempts = 0
-	}
-	if p.attempts >= 12 {
-		http.Error(w, "尝试过于频繁，请稍后再试", 429)
-		return
-	}
-	if subtle.ConstantTimeCompare([]byte(req.Key), []byte(p.key)) != 1 {
-		p.attempts++
-		http.Error(w, "管理密钥不正确", 401)
-		return
-	}
-	for id, end := range p.sessions {
-		if !end.After(now) {
-			delete(p.sessions, id)
-		}
-	}
-	if len(p.sessions) >= 32 {
-		for id := range p.sessions {
-			delete(p.sessions, id)
-			break
-		}
-	}
-	id := randomHex()
-	p.sessions[id] = now.Add(12 * time.Hour)
-	http.SetCookie(w, &http.Cookie{Name: sessionName, Value: id, Path: adminPath, SameSite: http.SameSiteStrictMode, HttpOnly: true, Secure: r.TLS != nil, MaxAge: 43200})
-	w.WriteHeader(204)
-}
 func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Frame-Options", "DENY")
 	w.Header().Set("Cache-Control", "no-store")
@@ -358,10 +320,27 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.mu.RLock()
-	end := p.sessions[cookie.Value]
+	session := p.sessions[cookie.Value]
 	p.mu.RUnlock()
-	if !end.After(time.Now()) {
+	if !session.Until.After(time.Now()) {
 		http.Error(w, "登录已过期", 401)
+		return
+	}
+	auth, e := loadAdminCredentials(p.authFolder)
+	if e != nil || session.Revision != auth.Revision {
+		p.mu.Lock()
+		delete(p.sessions, cookie.Value)
+		p.mu.Unlock()
+		expireAdminCookie(w)
+		http.Error(w, "管理账号已更新，请重新登录", 401)
+		return
+	}
+	if op == "GET auth/profile" {
+		sendJSON(w, 200, map[string]string{"Username": auth.Username})
+		return
+	}
+	if op == "POST auth/password" {
+		p.changeAdminPassword(w, r)
 		return
 	}
 	if p.manager != nil && op != "POST logout" {
