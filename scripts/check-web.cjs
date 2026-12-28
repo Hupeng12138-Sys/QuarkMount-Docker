@@ -1,4 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+const releaseImage=fs.readFileSync(require('path').join(__dirname,'../compose.yaml'),'utf8').match(/image:\s*(quarkmount-local:[0-9.]+)/)?.[1];
+assert(releaseImage&&fs.readFileSync(require('path').join(__dirname,'../manage.sh'),'utf8').includes(releaseImage),'Administrator helper and Compose image tags must match');
 const html=fs.readFileSync(require('path').join(__dirname,'../src/web/index.html'),'utf8');
 const ids=new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]));
 const elements=new Map();
@@ -8,7 +10,7 @@ class Element{
  set outerHTML(s){this._outer=s}get outerHTML(){return this._outer}
  setAttribute(){}removeAttribute(){}replaceChildren(){this._html=''}append(){}
  querySelector(){return new Element('button')}
- querySelectorAll(){return [0,1,2,3,4,5].map(i=>{const b=new Element('nav'+i);b.dataset.tab=String(i);return b})}
+ querySelectorAll(){return [0,1,2,3,4,5,6].map(i=>{const b=new Element('nav'+i);b.dataset.tab=String(i);return b})}
 }
 const document={title:'',querySelectorAll(){return []},getElementById(id){assert(ids.has(id),'Unknown HTML id '+id);if(!elements.has(id))elements.set(id,new Element(id));return elements.get(id)}};
 const status={Mobile:true,Account:true,Mounted:true,Root:'0',Shared:false,Base:'http://192.168.1.88:9868',Prefs:{Minutes:60,Automatic:true,Original:false,Quality:'auto',HLSCompat:false},Count:1,Runs:[],Running:false,Dirs:1,Found:1};
@@ -22,6 +24,9 @@ const fetch=async(url,opt)=>{const route=url.slice('/api/admin/'.length),body=op
  if(route==='login'||route==='auth/password')code=204;
  else if(route==='auth/profile')data={Username:'admin'};
  else if(route==='accounts')data=accountList;
+ else if(route==='selection'&&!body)data={Root:'0',Selection:profiles[account].Selection||{Root:'0',Folders:[]},RootChanged:false};
+ else if(route==='selection'&&body){const names={a:'Movies',b:'TV',season:'Season'};const Selection={Root:body.Root,Folders:body.Paths.map(ids=>({ID:ids.at(-1)||body.Root,Path:ids.map(id=>names[id]).join('/'),Trail:ids.map(id=>({ID:id,Name:names[id]}))}))};profiles[account].Selection=Selection;data={Selection};}
+ else if(route.startsWith('folders?id=')){const id=decodeURIComponent(route.split('=')[1]);data=id==='0'?[{ID:'a',Name:'Movies'},{ID:'b',Name:'TV'}]:id==='a'?[{ID:'season',Name:'Season'}]:[];}
  else if(route==='status'){const meta=accountList.find(a=>a.ID===account);data={...profiles[account],...meta,AccountID:account,AccountName:meta.Name,PlayPrefix:account==='default'?'/v/':'/a/'+account+'/v/'};}
  else if(route==='accounts/create'){const a={...body,ID:newID,Enabled:true,MountPath:'mount/Quark/@accounts/'+body.Mount,STRMPath:'strm-accounts/'+newID,Root:'0',Account:false};accountList.push(a);profiles[newID]=structuredClone(status);data=a;code=201}
  else if(route==='accounts/save'){Object.assign(accountList.find(a=>a.ID===body.ID),body);code=204}
@@ -63,7 +68,10 @@ const flush=()=>new Promise(resolve=>setImmediate(resolve));
  document.getElementById('newAccountName').value='新增账号';document.getElementById('newAccountMount').value='新增目录';await document.getElementById('accountCreate').onsubmit({preventDefault(){}});assert.equal(document.getElementById('accountSelect').value,newID);
  document.getElementById('accountEditID').value=newID;document.getElementById('editAccountName').value='已修改';document.getElementById('editAccountMount').value='独立目录';document.getElementById('editAccountEnabled').checked=false;await document.getElementById('accountEdit').onsubmit({preventDefault(){}});assert.equal(accountList[2].Enabled,false);
  await document.getElementById('accountRows').onclick({target:{closest(){return {dataset:{account:'2',action:'remove'}}}}});assert.equal(accountList.length,2);assert.equal(document.getElementById('accountSelect').value,'default');
+ await vm.runInContext('navigate(6)',sandbox);await flush();await flush();assert.match(document.getElementById('scopeFolderRows').innerHTML,/Movies/);
+ await vm.runInContext('toggleScope([{ID:"a",Name:"Movies"}],true);toggleScope([{ID:"b",Name:"TV"}],true)',sandbox);await document.getElementById('scopeSave').onclick();assert(calls.some(c=>c.route==='selection'&&c.body&&c.body.Root==='0'&&c.body.Paths.length===2&&c.account==='default'));assert.equal(profiles.default.Selection.Folders.length,2);
+ await vm.runInContext('toggleScope([{ID:"a",Name:"Movies"},{ID:"season",Name:"Season"}],true)',sandbox);assert.equal(vm.runInContext('scopeDraft.length',sandbox),2);document.getElementById('scopeClear').onclick();await document.getElementById('scopeSave').onclick();assert.equal(profiles.default.Selection.Folders.length,0);
  document.getElementById('username').value='admin';document.getElementById('password').value='UI-test-password#2026';await document.getElementById('loginform').onsubmit({preventDefault(){},currentTarget:document.getElementById('loginform')});assert(calls.some(c=>c.route==='login'&&c.body.Username==='admin'&&c.body.Password==='UI-test-password#2026'&&!Object.hasOwn(c.body,'Key')));assert.equal(document.getElementById('password').value,'');
  await vm.runInContext('navigate(3)',sandbox);await flush();document.getElementById('adminUsername').value='owner';document.getElementById('currentAdminPassword').value='UI-test-password#2026';document.getElementById('newAdminPassword').value='UI-next-password#2026';document.getElementById('confirmAdminPassword').value='UI-next-password#2026';await document.getElementById('adminPasswordForm').onsubmit({preventDefault(){}});assert.equal(document.getElementById('app').hidden,true);assert.equal(document.getElementById('currentAdminPassword').value,'');assert.equal(document.getElementById('newAdminPassword').value,'');assert(calls.some(c=>c.route==='auth/password'&&c.body.Username==='owner'));
- console.log('Web runtime smoke passed: username/password login, password update and clearing sensitive fields;  multi-account create/select/edit/disable/remove, isolated headers and playback links; navigation, logs, separate checks, quality/HLS settings, per-video checks, scan settings preserve playback policy');
+ console.log('Web runtime smoke passed: multi-directory selection, overlapping folders, pause conversion; username/password login, password update and clearing sensitive fields;  multi-account create/select/edit/disable/remove, isolated headers and playback links; navigation, logs, separate checks, quality/HLS settings, per-video checks, scan settings preserve playback policy');
 })().catch(e=>{console.error(e);process.exitCode=1});

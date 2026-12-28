@@ -23,6 +23,10 @@ func managerFixture(t *testing.T) *accountManager {
 	c := Config{Root: "root", Cookie: "session=primary; __puus=old", Video: v, UID: 1000}
 	state, out, extra := t.TempDir(), t.TempDir(), t.TempDir()
 	fixtureAdmin(t, state)
+	b, _ := json.Marshal(preferences{Minutes: 60, Automatic: true, Selection: entireSelection(c.Root)})
+	if e := os.WriteFile(filepath.Join(state, settingsFile), b, 0600); e != nil {
+		t.Fatal(e)
+	}
 	c.AuthFolder = state
 	factory := func(cookie string) *Drive {
 		d := newDrive(cookie)
@@ -84,6 +88,7 @@ func createManagedAccount(t *testing.T, do func(string, string, any, string, int
 	if e := json.Unmarshal([]byte(b), &a); e != nil {
 		t.Fatal(e)
 	}
+	do("POST", adminPath+"selection", map[string]any{"Root": "0", "Paths": [][]string{{}}}, a.ID, 200)
 	return a
 }
 func TestMultiAccountAuthAndManagement(t *testing.T) {

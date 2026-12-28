@@ -14,14 +14,27 @@ import (
 
 type Node struct {
 	fs.Inode
-	item     Entry
-	d        *Drive
-	owner    fuse.Owner
-	shared   bool
-	mu       sync.Mutex
-	expires  time.Time
-	children []Entry
-	index    map[string]int
+	item            Entry
+	d               *Drive
+	owner           fuse.Owner
+	shared          bool
+	mu              sync.Mutex
+	expires         time.Time
+	children        []Entry
+	index           map[string]int
+	trail           []string
+	cachedSelection *directorySelection
+}
+
+func (n *Node) scopeAllowed() bool {
+	if n.d == nil || n.d.video == nil {
+		return true
+	}
+	s := n.d.video.selection()
+	if n.item.File {
+		return s.inside(n.trail)
+	}
+	return len(n.trail) == 0 || s.visible(n.trail)
 }
 
 func (n *Node) attrs(out *fuse.Attr) {
@@ -52,6 +65,9 @@ func (n *Node) Statfs(_ context.Context, out *fuse.StatfsOut) syscall.Errno {
 	return 0
 }
 func (n *Node) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut) syscall.Errno {
+	if !n.scopeAllowed() {
+		return syscall.ENOENT
+	}
 	if n.d != nil && n.d.allowed != nil && !n.d.allowed() {
 		return syscall.ENOENT
 	}
@@ -59,21 +75,43 @@ func (n *Node) Getattr(ctx context.Context, fh fs.FileHandle, out *fuse.AttrOut)
 	return 0
 }
 func (n *Node) listing(ctx context.Context) ([]Entry, map[string]int, syscall.Errno) {
+	if !n.scopeAllowed() {
+		return nil, nil, syscall.ENOENT
+	}
 	if n.d != nil && n.d.allowed != nil && !n.d.allowed() {
 		return nil, nil, syscall.ENOENT
 	}
 	if n.item.File {
 		return nil, nil, syscall.ENOTDIR
 	}
+	var selection *directorySelection
+	if n.d.video != nil {
+		selection = n.d.video.selection()
+		if !selection.inside(n.trail) {
+			entries := selection.children(n.trail)
+			idx := map[string]int{}
+			for i, e := range entries {
+				idx[e.Name] = i
+			}
+			return entries, idx, 0
+		}
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if n.cachedSelection != selection {
+		n.expires = time.Time{}
+		n.cachedSelection = selection
+	}
 	if time.Now().After(n.expires) {
 		entries, err := n.d.list(ctx, n.item.ID, false)
 		if err != nil {
 			return nil, nil, syscall.EIO
 		}
+		if n.d.video != nil && n.d.video.selection() != selection {
+			return nil, nil, syscall.EAGAIN
+		}
 		if v := n.d.video; v != nil && !v.original() {
-			entries = v.project(entries)
+			entries = v.projectAt(entries, n.trail)
 		}
 		idx := make(map[string]int, len(entries))
 		for i, e := range entries {
@@ -95,6 +133,10 @@ func (n *Node) Lookup(ctx context.Context, name string, out *fuse.EntryOut) (*fs
 		return nil, syscall.ENOENT
 	}
 	child := &Node{item: items[i], owner: n.owner, shared: n.shared, d: n.d}
+	child.trail = append([]string(nil), n.trail...)
+	if !items[i].File {
+		child.trail = append(child.trail, items[i].ID)
+	}
 	child.attrs(&out.Attr)
 	return n.NewInode(ctx, child, fs.StableAttr{Mode: out.Mode & syscall.S_IFMT}), 0
 }
@@ -114,6 +156,9 @@ func (n *Node) Readdir(ctx context.Context) (fs.DirStream, syscall.Errno) {
 	return fs.NewListDirStream(result), 0
 }
 func (n *Node) Open(ctx context.Context, flags uint32) (fs.FileHandle, uint32, syscall.Errno) {
+	if !n.scopeAllowed() {
+		return nil, 0, syscall.ENOENT
+	}
 	if n.d != nil && n.d.allowed != nil && !n.d.allowed() {
 		return nil, 0, syscall.ENOENT
 	}
@@ -123,7 +168,7 @@ func (n *Node) Open(ctx context.Context, flags uint32) (fs.FileHandle, uint32, s
 	if !n.item.File {
 		return nil, 0, syscall.EISDIR
 	}
-	return &Reader{d: n.d, f: n.item}, 0, 0
+	return &Reader{d: n.d, f: n.item, scopeAllowed: n.scopeAllowed}, 0, 0
 }
 func (r *Reader) Read(ctx context.Context, dst []byte, off int64) (fuse.ReadResult, syscall.Errno) {
 	count, err := r.read(ctx, dst, off)

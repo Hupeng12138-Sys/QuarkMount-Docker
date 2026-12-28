@@ -92,6 +92,9 @@ func (n *multiRoot) Lookup(ctx context.Context, name string, out *fuse.EntryOut)
 			return nil, syscall.ENOENT
 		}
 		child := &Node{item: e, d: current.lib.drive, owner: n.owner, shared: n.shared}
+		if !e.File {
+			child.trail = []string{e.ID}
+		}
 		child.attrs(&out.Attr)
 		return n.NewInode(ctx, child, fs.StableAttr{Mode: out.Mode & syscall.S_IFMT}), 0
 	}

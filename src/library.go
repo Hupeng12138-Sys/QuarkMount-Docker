@@ -60,10 +60,11 @@ func fileHash(dir *os.Root, p string) (string, error) {
 }
 
 type catalog struct {
-	Files  map[string]string
-	Scope  string
-	Videos map[string]string
-	Items  []mediaItem
+	Files       map[string]string
+	Scope       string
+	Videos      map[string]string
+	Items       []mediaItem
+	VideoTrails map[string][]string
 }
 
 func readIndex(dir *os.Root) (map[string]string, error) {
@@ -134,24 +135,39 @@ func (l *Library) restore(folder string) error {
 		return nil
 	}
 	videos := map[string]string{}
+	trails := map[string][]string{}
 	for token, id := range state.Videos {
 		if !validID.MatchString(id) || token != l.token(id) {
 			return malformed
 		}
+		trail, known := state.VideoTrails[token]
+		if !l.playbackPermitted(trail, known) {
+			continue
+		}
 		videos[token] = id
+		if known {
+			trails[token] = trail
+		}
 	}
 	var items []mediaItem
 	for _, m := range state.Items {
 		if _, ok := state.Files[m.Path]; !ok {
 			return malformed
 		}
-		if _, ok := videos[m.Token]; !ok {
+		if _, ok := state.Videos[m.Token]; !ok {
 			return malformed
+		}
+		if _, ok := videos[m.Token]; !ok {
+			continue
+		}
+		if trail, known := trails[m.Token]; known {
+			m.Trail = trail
 		}
 		items = append(items, m)
 	}
 	l.mu.Lock()
 	l.videos = videos
+	l.videoTrails = trails
 	l.mu.Unlock()
 	if l.panel != nil {
 		l.panel.publish(items, state.Files, 0)
@@ -159,6 +175,10 @@ func (l *Library) restore(folder string) error {
 	return nil
 }
 func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
+	selection := l.selection()
+	if len(selection.Folders) == 0 {
+		return 0, 0, nil
+	}
 	dir, e := os.OpenRoot(folder)
 	if e != nil {
 		return 0, 0, e
@@ -171,34 +191,51 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 	pending := map[string]string{}
 	var items []mediaItem
 	active := map[string]string{}
-	type job struct{ fid, prefix string }
-	queue := []job{{l.root, ""}}
-	seen := map[string]bool{l.root: true}
+	activeTrails := map[string][]string{}
+	type job struct {
+		fid, prefix string
+		trail       []string
+	}
+	var queue []job
+	seen := map[string]bool{}
+	for _, root := range selection.Folders {
+		if !seen[root.ID] {
+			queue = append(queue, job{root.ID, root.Path, stepIDs(root.Trail)})
+			seen[root.ID] = true
+		}
+	}
 	for len(queue) > 0 {
+		if ctx.Err() != nil {
+			return 0, 0, ctx.Err()
+		}
 		j := queue[0]
 		queue = queue[1:]
 		entries, err := l.drive.list(ctx, j.fid, false)
 		if err != nil {
 			return 0, 0, err
 		}
-		for i, v := range l.project(entries) {
+		for i, v := range l.projectAt(entries, j.trail) {
+			if ctx.Err() != nil {
+				return 0, 0, ctx.Err()
+			}
 			if v.Name == "" || v.Name == "." || v.Name == ".." || strings.ContainsAny(v.Name, "/\x00") {
 				return 0, 0, malformed
 			}
 			p := path.Join(j.prefix, v.Name)
 			if !v.File {
 				if !seen[v.ID] {
-					queue = append(queue, job{v.ID, p})
+					queue = append(queue, job{v.ID, p, appendTrail(j.trail, v.ID)})
 					seen[v.ID] = true
 				}
 				continue
 			}
 			if v.Inline != "" {
 				if l.panel != nil {
-					items = append(items, mediaItem{Path: p, Name: entries[i].Name, Size: entries[i].Size, Updated: entries[i].Updated, Token: l.token(v.ID)})
+					items = append(items, mediaItem{Path: p, Name: entries[i].Name, Size: entries[i].Size, Updated: entries[i].Updated, Token: l.token(v.ID), Trail: append([]string(nil), j.trail...)})
 				}
 				pending[p] = v.Inline
 				active[l.token(v.ID)] = v.ID
+				activeTrails[l.token(v.ID)] = append([]string(nil), j.trail...)
 			}
 		}
 		if l.panel != nil {
@@ -211,6 +248,13 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 			case <-time.After(350 * time.Millisecond):
 			}
 		}
+	}
+	if l.panel != nil {
+		l.panel.selectionCommit.Lock()
+		defer l.panel.selectionCommit.Unlock()
+	}
+	if ctx.Err() != nil {
+		return 0, 0, ctx.Err()
 	}
 	next := map[string]string{}
 	changed := 0
@@ -241,7 +285,14 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 		next[p] = hash
 	}
 	for p, h := range old {
+		if ctx.Err() != nil {
+			return len(pending), changed, ctx.Err()
+		}
 		if _, exists := pending[p]; exists {
+			continue
+		}
+		if !selection.managesPath(p) {
+			next[p] = h
 			continue
 		}
 		existing, err := fileHash(dir, p)
@@ -263,13 +314,17 @@ func (l *Library) sync(ctx context.Context, folder string) (int, int, error) {
 			filtered = append(filtered, m)
 		}
 	}
-	state, e := json.Marshal(catalog{Files: next, Scope: l.scope(), Videos: active, Items: filtered})
+	if ctx.Err() != nil {
+		return len(pending), changed, ctx.Err()
+	}
+	state, e := json.Marshal(catalog{Files: next, Scope: l.scope(), Videos: active, Items: filtered, VideoTrails: activeTrails})
 	if e == nil {
 		e = atomicWrite(dir, indexFile, state, 0600)
 	}
 	if e == nil {
 		l.mu.Lock()
 		l.videos = active
+		l.videoTrails = activeTrails
 		l.mu.Unlock()
 		if l.panel != nil {
 			l.panel.publish(filtered, next, conflicts)

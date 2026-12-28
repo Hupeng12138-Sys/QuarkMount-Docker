@@ -259,8 +259,9 @@ func (p *panel) checkVideo(w http.ResponseWriter, r *http.Request) {
 	}
 	p.l.mu.RLock()
 	id, ok := p.l.videos[req.Token]
+	trail, known := p.l.videoTrails[req.Token]
 	p.l.mu.RUnlock()
-	if !ok {
+	if !ok || !p.l.playbackPermitted(trail, known) {
 		http.NotFound(w, r)
 		return
 	}

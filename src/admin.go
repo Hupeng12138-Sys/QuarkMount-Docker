@@ -31,10 +31,12 @@ type preferences struct {
 	Original  bool
 	Quality   string
 	HLSCompat bool
+	Selection *directorySelection `json:",omitempty"`
 }
 type mediaItem struct {
 	Name, Path, Token string
 	Size, Updated     int64
+	Trail             []string `json:",omitempty"`
 }
 type scanRecord struct {
 	Started, Finished       int64
@@ -64,6 +66,8 @@ type panel struct {
 	found, dirs, skipped int
 	plays                []playbackRecord
 	capabilities         *capabilityReport
+	scanCancel           context.CancelFunc
+	selectionCommit      sync.Mutex
 }
 
 func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (*panel, error) {
@@ -72,7 +76,7 @@ func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (
 		authFolder = folder
 	}
 	p := &panel{l: l, authFolder: authFolder, folder: folder, shared: c.Shared, mounted: mount, sessions: map[string]webSession{}, trigger: make(chan struct{}, 1), reset: make(chan struct{}, 1),
-		prefs: preferences{Minutes: l.conf.Minutes, Automatic: true, Original: l.conf.Original}}
+		prefs: preferences{Minutes: l.conf.Minutes, Automatic: true, Original: l.conf.Original, Selection: emptySelection(l.root)}}
 	dir, e := os.OpenRoot(folder)
 	if e != nil {
 		return nil, errors.New("无法读取管理配置目录 state，请检查权限")
@@ -110,7 +114,7 @@ func newPanel(l *Library, c Config, folder string, mount func() (bool, error)) (
 	return p, nil
 }
 func (s preferences) valid() bool {
-	return s.Minutes >= 5 && s.Minutes <= 10080 && validQuality(s.Quality)
+	return s.Minutes >= 5 && s.Minutes <= 10080 && validQuality(s.Quality) && s.Selection.valid()
 }
 func (l *Library) original() bool {
 	if l.panel == nil {
@@ -135,7 +139,17 @@ func (p *panel) publish(items []mediaItem, files map[string]string, skipped int)
 		return list[i].Updated > list[j].Updated
 	})
 	p.mu.Lock()
-	p.items = list
+	selection := p.prefs.Selection
+	if selection == nil || selection.Root != p.l.root {
+		selection = p.l.emptySelection
+	}
+	visible := make([]mediaItem, 0, len(list))
+	for _, m := range list {
+		if selection.inside(m.Trail) {
+			visible = append(visible, m)
+		}
+	}
+	p.items = visible
 	p.skipped = skipped
 	p.mu.Unlock()
 }
@@ -163,7 +177,10 @@ func friendly(e error) string {
 	}
 }
 func (p *panel) scan(ctx context.Context, dir string) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	p.mu.Lock()
+	p.scanCancel = cancel
 	p.started = time.Now().UnixMilli()
 	p.running = true
 	p.queued = false
@@ -181,6 +198,7 @@ func (p *panel) scan(ctx context.Context, dir string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.running = false
+	p.scanCancel = nil
 	p.runs = append([]scanRecord{{p.started, time.Now().UnixMilli(), n, w, p.skipped, friendly(e)}}, p.runs...)
 	if len(p.runs) > 50 {
 		p.runs = p.runs[:50]
@@ -195,7 +213,7 @@ func (p *panel) schedule(ctx context.Context, dir string) {
 			p.mu.Lock()
 			var timeout <-chan time.Time
 			p.next = 0
-			if p.prefs.Automatic {
+			if p.prefs.Automatic && p.prefs.Selection != nil && p.prefs.Selection.Root == p.l.root && len(p.prefs.Selection.Folders) > 0 {
 				next := finished.Add(time.Duration(p.prefs.Minutes) * time.Minute)
 				p.next = next.UnixMilli()
 				timeout = time.After(time.Until(next))
@@ -217,6 +235,11 @@ func (p *panel) schedule(ctx context.Context, dir string) {
 func (p *panel) save(s preferences) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	// Selection changes require ancestry validation through their own endpoint.
+	s.Selection = p.prefs.Selection
+	return p.writePreferencesLocked(s)
+}
+func (p *panel) writePreferencesLocked(s preferences) error {
 	dir, e := os.OpenRoot(p.folder)
 	if e != nil {
 		return e
@@ -245,6 +268,12 @@ func (p *panel) status() any {
 	connected := isMobile || (p.l.drive.cookie != "" && !strings.Contains(p.l.drive.cookie, "unconfigured=1"))
 	p.l.drive.lock.RUnlock()
 	status := map[string]any{"Mobile": isMobile, "Account": connected, "Mounted": mounted && e == nil, "Root": p.l.root, "Shared": p.shared, "Base": p.l.conf.Base, "Prefs": p.prefs, "Count": len(p.items), "Runs": p.runs, "Running": p.running || p.queued, "Started": p.started, "Next": p.next, "Found": p.found, "Dirs": p.dirs, "Capabilities": p.capabilities, "PlayPrefix": p.l.playPrefix(), "Enabled": true, "MountPath": "mount/Quark", "STRMPath": "strm/", "AccountID": "default", "AccountName": "主账号"}
+	selected := p.prefs.Selection
+	if selected == nil || selected.Root != p.l.root {
+		selected = p.l.emptySelection
+	}
+	status["Selection"] = selected
+	status["SelectionRootChanged"] = p.prefs.Selection != nil && p.prefs.Selection.Root != p.l.root
 	if p.manager != nil {
 		if entry := p.manager.get(p.accountID); entry != nil {
 			status["Enabled"] = entry.meta.Enabled
@@ -351,6 +380,10 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func (p *panel) operation(w http.ResponseWriter, r *http.Request, op, owner string) {
 	switch op {
+	case "GET selection":
+		sendJSON(w, 200, p.selectionStatus())
+	case "POST selection":
+		p.saveSelection(w, r)
 	case "POST capabilities":
 		p.checkCapabilities(w, r)
 	case "POST playback/check":
@@ -419,9 +452,19 @@ func (p *panel) operation(w http.ResponseWriter, r *http.Request, op, owner stri
 		}
 		sendJSON(w, 200, out)
 	case "POST settings":
-		var prefs preferences
-		if !readJSON(w, r, &prefs) || !prefs.valid() {
+		var req struct {
+			Minutes             int
+			Automatic, Original bool
+			Quality             string
+			HLSCompat           bool
+		}
+		if !readJSON(w, r, &req) {
 			http.Error(w, "扫描间隔应为 5 至 10080 分钟", 400)
+			return
+		}
+		prefs := preferences{Minutes: req.Minutes, Automatic: req.Automatic, Original: req.Original, Quality: req.Quality, HLSCompat: req.HLSCompat}
+		if !prefs.valid() {
+			http.Error(w, "扫描间隔或画质设置无效", 400)
 			return
 		}
 		if p.save(prefs) != nil {
@@ -430,6 +473,10 @@ func (p *panel) operation(w http.ResponseWriter, r *http.Request, op, owner stri
 		}
 		w.WriteHeader(204)
 	case "POST scan":
+		if len(p.l.selection().Folders) == 0 {
+			http.Error(w, "请先在系统设置中选择 STRM 目录", 400)
+			return
+		}
 		p.mu.Lock()
 		if p.running || p.queued {
 			p.mu.Unlock()

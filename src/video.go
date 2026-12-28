@@ -56,20 +56,22 @@ func videoConfig(ip, port, interval, mode string, key []byte) (VideoConfig, erro
 }
 
 type Library struct {
-	panel     *panel
-	conf      VideoConfig
-	root      string
-	drive     *Drive
-	slots     chan struct{}
-	mu        sync.RWMutex
-	videos    map[string]string
-	play      playbackState
-	epoch     string
-	accountID string
+	panel                             *panel
+	conf                              VideoConfig
+	root                              string
+	drive                             *Drive
+	slots                             chan struct{}
+	mu                                sync.RWMutex
+	videos                            map[string]string
+	play                              playbackState
+	epoch                             string
+	accountID                         string
+	videoTrails                       map[string][]string
+	fallbackSelection, emptySelection *directorySelection
 }
 
 func newLibrary(d *Drive, c Config) *Library {
-	return &Library{conf: c.Video, root: c.Root, drive: d, slots: make(chan struct{}, 4), videos: make(map[string]string)}
+	return &Library{conf: c.Video, root: c.Root, drive: d, slots: make(chan struct{}, 4), videos: make(map[string]string), videoTrails: map[string][]string{}, fallbackSelection: entireSelection(c.Root), emptySelection: emptySelection(c.Root)}
 }
 func (l *Library) token(id string) string {
 	mac := hmac.New(sha256.New, l.conf.Key)
@@ -107,6 +109,9 @@ var strmNames = strings.NewReplacer("<", "＜", ">", "＞", ":", "：", "?", "�
 
 // Use the same deterministic names and one-line URLs in FUSE and on disk.
 func (l *Library) project(list []Entry) []Entry {
+	return l.projectAt(list, nil)
+}
+func (l *Library) projectAt(list []Entry, trail []string) []Entry {
 	items := append([]Entry(nil), list...)
 	used := map[string]bool{}
 	for _, v := range items {
@@ -136,6 +141,7 @@ func (l *Library) project(list []Entry) []Entry {
 		}
 		token := l.token(v.ID)
 		l.videos[token] = v.ID
+		l.videoTrails[token] = append([]string(nil), trail...)
 		v.Inline = l.conf.Base + l.playPrefix() + token + "\n"
 		v.Size = int64(len(v.Inline))
 		items[i] = v
@@ -257,8 +263,9 @@ func (l *Library) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	token, ok := strings.CutPrefix(r.URL.Path, "/v/")
 	l.mu.RLock()
 	id, found := l.videos[token]
+	trail, known := l.videoTrails[token]
 	l.mu.RUnlock()
-	if !ok || !found || r.URL.RawQuery != "" {
+	if !ok || !found || !l.playbackPermitted(trail, known) || r.URL.RawQuery != "" {
 		http.NotFound(w, r)
 		return
 	}

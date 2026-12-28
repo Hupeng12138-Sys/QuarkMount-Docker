@@ -38,6 +38,10 @@ func webFixture(t *testing.T) (*panel, Config) {
 		t.Fatal(e)
 	}
 	l.panel = p
+	p.prefs.Selection = entireSelection(l.root)
+	if e := p.save(p.prefs); e != nil {
+		t.Fatal(e)
+	}
 	return p, c
 }
 func webClient(t *testing.T, p *panel) func(string, string, string, int) string {

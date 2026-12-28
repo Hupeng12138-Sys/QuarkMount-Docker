@@ -308,15 +308,19 @@ func (d *Drive) link(ctx context.Context, id string) (string, error) {
 
 // Each open file keeps one bounded read-ahead window for sequential and random reads.
 type Reader struct {
-	mu    sync.Mutex
-	d     *Drive
-	f     Entry
-	link  string
-	start int64
-	buf   []byte
+	scopeAllowed func() bool
+	mu           sync.Mutex
+	d            *Drive
+	f            Entry
+	link         string
+	start        int64
+	buf          []byte
 }
 
 func (r *Reader) read(ctx context.Context, dst []byte, off int64) (int, error) {
+	if r.scopeAllowed != nil && !r.scopeAllowed() {
+		return 0, accountInactive
+	}
 	if r.d != nil && r.d.allowed != nil && !r.d.allowed() {
 		return 0, accountInactive
 	}
